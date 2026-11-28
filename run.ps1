@@ -454,6 +454,7 @@ function Invoke-WorkspaceAction {
         $ServiceMap = [ordered]@{
             8000  = "FastAPI Gateway (enterprise-rag)"
             8501  = "Streamlit UI (enterprise-rag)"
+            6274  = "MCP Inspector UI (enterprise-rag)"
             5173  = "Abyssium Studio (Vite)"
             5432  = "PostgreSQL 16 + pgvector"
             16686 = "Jaeger Tracing UI"
