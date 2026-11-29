@@ -82,6 +82,7 @@ $GlobalKnownServices = @{
     8000  = "FastAPI Gateway (enterprise-rag)"
     8080  = "HTTP Alternative / Proxy"
     8501  = "Streamlit UI (enterprise-rag)"
+    8765  = "SkillGuard Web Dashboard (poc)"
     9090  = "Prometheus Server"
     11434 = "Ollama Local AI Server"
     16686 = "Jaeger Tracing UI"
@@ -454,6 +455,7 @@ function Invoke-WorkspaceAction {
         $ServiceMap = [ordered]@{
             8000  = "FastAPI Gateway (enterprise-rag)"
             8501  = "Streamlit UI (enterprise-rag)"
+            8765  = "SkillGuard Web Dashboard (poc)"
             6274  = "MCP Inspector UI (enterprise-rag)"
             5173  = "Abyssium Studio (Vite)"
             5432  = "PostgreSQL 16 + pgvector"
@@ -966,7 +968,7 @@ function Invoke-WorkspaceAction {
                 $addrStr = if ($addrList.Count -gt 0) { $addrList -join ", " } else { "*" }
                 $detailStr = "$($info.ServiceDesc) ($addrStr)"
 
-                $portColor = if ($p -in 8000, 8501, 5173, 5432, 6274, 11434) { "Green" } else { "White" }
+                $portColor = if ($p -in 8000, 8501, 8765, 5173, 5432, 6274, 11434) { "Green" } else { "White" }
 
                 Write-Host ("{0,-7}" -f $p) -ForegroundColor $portColor -NoNewline
                 Write-Host (" {0,-17}" -f $procDisplay) -ForegroundColor Yellow -NoNewline
@@ -1111,8 +1113,14 @@ function Invoke-WorkspaceAction {
         Push-Location $PSScriptRoot
         $prevPyPath = $env:PYTHONPATH
         $env:PYTHONPATH = "$PSScriptRoot\src"
+        $srcParent = Split-Path $PSScriptRoot -Parent
+        $projectArgs = @(
+            "-p", (Join-Path $srcParent "enterprise-rag-pgvector-rbac"),
+            "-p", (Join-Path $srcParent "abyssium-studio"),
+            "-p", $PSScriptRoot
+        )
         try {
-            & $PythonCmd -m skillguard.cli scan @Arguments
+            & $PythonCmd -m skillguard.cli scan @projectArgs @Arguments
         } finally {
             $env:PYTHONPATH = $prevPyPath
             Pop-Location
@@ -1124,8 +1132,14 @@ function Invoke-WorkspaceAction {
         Push-Location $PSScriptRoot
         $prevPyPath = $env:PYTHONPATH
         $env:PYTHONPATH = "$PSScriptRoot\src"
+        $srcParent = Split-Path $PSScriptRoot -Parent
+        $projectArgs = @(
+            "-p", (Join-Path $srcParent "enterprise-rag-pgvector-rbac"),
+            "-p", (Join-Path $srcParent "abyssium-studio"),
+            "-p", $PSScriptRoot
+        )
         try {
-            & $PythonCmd -m skillguard.cli check @Arguments
+            & $PythonCmd -m skillguard.cli check @projectArgs @Arguments
         } finally {
             $env:PYTHONPATH = $prevPyPath
             Pop-Location
@@ -1134,15 +1148,15 @@ function Invoke-WorkspaceAction {
 
     { $_ -in "skillguard-ui" } {
         Show-Header "SkillGuard - Web Dashboard (:8765)" "Cyan"
-        Push-Location $PSScriptRoot
-        $prevPyPath = $env:PYTHONPATH
-        $env:PYTHONPATH = "$PSScriptRoot\src"
-        try {
-            & $PythonCmd -m skillguard.cli ui @Arguments
-        } finally {
-            $env:PYTHONPATH = $prevPyPath
-            Pop-Location
-        }
+        $srcParent = Split-Path $PSScriptRoot -Parent
+        $p1 = Join-Path $srcParent "enterprise-rag-pgvector-rbac"
+        $p2 = Join-Path $srcParent "abyssium-studio"
+        $p3 = $PSScriptRoot
+        $extra = ($Arguments | ForEach-Object { "'$_'" }) -join " "
+        $cmd = "`$env:PYTHONPATH = '$PSScriptRoot\src'; & '$PythonCmd' -m skillguard.cli ui -p '$p1' -p '$p2' -p '$p3' $extra"
+        Write-Host "Starting SkillGuard Dashboard in background window..." -ForegroundColor Green
+        Write-Host "URL: http://127.0.0.1:8765`n" -ForegroundColor Cyan
+        Start-Process powershell -WorkingDirectory $PSScriptRoot -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", $cmd
     }
 
     # -------------------------------------------------------------

@@ -56,18 +56,28 @@ def parse_skill_file(path: Path, scope: Scope) -> SkillNode | None:
     )
 
 
-def default_skill_roots(project_dir: Path | None = None) -> list[tuple[Scope, Path]]:
+def default_skill_roots(
+    project_dir: Path | None = None,
+    project_dirs: list[Path] | None = None,
+) -> list[tuple[Scope, Path]]:
     """Return standard global and project skill directories."""
     home = Path.home()
     roots: list[tuple[Scope, Path]] = [
         ("global", home / ".gemini" / "config" / "skills"),
         ("global", home / ".agents" / "skills"),
     ]
+    dirs: list[Path] = []
     if project_dir:
+        dirs.append(project_dir)
+    if project_dirs:
+        for p_dir in project_dirs:
+            if p_dir not in dirs:
+                dirs.append(p_dir)
+    for p_dir in dirs:
         roots.extend(
             [
-                ("project", project_dir / ".agent" / "skills"),
-                ("project", project_dir / ".gemini" / "skills"),
+                ("project", p_dir / ".agent" / "skills"),
+                ("project", p_dir / ".gemini" / "skills"),
             ]
         )
     return roots
@@ -77,9 +87,10 @@ def scan_skills(
     project_dir: Path | None = None,
     extra_roots: list[tuple[Scope, Path]] | None = None,
     include_defaults: bool = True,
+    project_dirs: list[Path] | None = None,
 ) -> list[SkillNode]:
     """Discover and parse all SKILL.md files across configured roots."""
-    roots = default_skill_roots(project_dir) if include_defaults else []
+    roots = default_skill_roots(project_dir=project_dir, project_dirs=project_dirs) if include_defaults else []
     if extra_roots:
         roots.extend(extra_roots)
 
