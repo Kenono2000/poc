@@ -1,0 +1,2 @@
+-r ../enterprise-rag-pgvector-rbac/requirements.txt
+-r ../enterprise-rag-pgvector-rbac/requirements-gateway.txt
