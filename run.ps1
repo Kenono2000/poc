@@ -60,6 +60,10 @@ if (-not (Test-Path (Join-Path $WorkspaceRoot "enterprise-rag-pgvector-rbac"))) 
 
 # Python venv detection
 $VenvPython = Join-Path $WorkspaceRoot ".venv\Scripts\python.exe"
+if (-not (Test-Path $VenvPython)) {
+    $LocalVenvPython = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
+    if (Test-Path $LocalVenvPython) { $VenvPython = $LocalVenvPython }
+}
 $VenvFastMcp = Join-Path $WorkspaceRoot ".venv\Scripts\fastmcp.exe"
 $VenvMcp = Join-Path $WorkspaceRoot ".venv\Scripts\mcp.exe"
 $VenvActivate = Join-Path $WorkspaceRoot ".venv\Scripts\Activate.ps1"
@@ -1114,13 +1118,11 @@ function Invoke-WorkspaceAction {
         $prevPyPath = $env:PYTHONPATH
         $env:PYTHONPATH = "$PSScriptRoot\src"
         $srcParent = Split-Path $PSScriptRoot -Parent
-        $projectArgs = @(
-            "-p", (Join-Path $srcParent "enterprise-rag-pgvector-rbac"),
-            "-p", (Join-Path $srcParent "abyssium-studio"),
-            "-p", $PSScriptRoot
-        )
+        $sgPython = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
+        if (-not (Test-Path $sgPython)) { $sgPython = $PythonCmd }
+        $projectArgs = Get-ChildItem -Path $srcParent -Directory | ForEach-Object { "-p", $_.FullName }
         try {
-            & $PythonCmd -m skillguard.cli scan @projectArgs @Arguments
+            & $sgPython -m skillguard.cli scan @projectArgs @Arguments
         } finally {
             $env:PYTHONPATH = $prevPyPath
             Pop-Location
@@ -1133,13 +1135,11 @@ function Invoke-WorkspaceAction {
         $prevPyPath = $env:PYTHONPATH
         $env:PYTHONPATH = "$PSScriptRoot\src"
         $srcParent = Split-Path $PSScriptRoot -Parent
-        $projectArgs = @(
-            "-p", (Join-Path $srcParent "enterprise-rag-pgvector-rbac"),
-            "-p", (Join-Path $srcParent "abyssium-studio"),
-            "-p", $PSScriptRoot
-        )
+        $sgPython = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
+        if (-not (Test-Path $sgPython)) { $sgPython = $PythonCmd }
+        $projectArgs = Get-ChildItem -Path $srcParent -Directory | ForEach-Object { "-p", $_.FullName }
         try {
-            & $PythonCmd -m skillguard.cli check @projectArgs @Arguments
+            & $sgPython -m skillguard.cli check @projectArgs @Arguments
         } finally {
             $env:PYTHONPATH = $prevPyPath
             Pop-Location
@@ -1149,11 +1149,11 @@ function Invoke-WorkspaceAction {
     { $_ -in "skillguard-ui" } {
         Show-Header "SkillGuard - Web Dashboard (:8765)" "Cyan"
         $srcParent = Split-Path $PSScriptRoot -Parent
-        $p1 = Join-Path $srcParent "enterprise-rag-pgvector-rbac"
-        $p2 = Join-Path $srcParent "abyssium-studio"
-        $p3 = $PSScriptRoot
+        $pFlags = (Get-ChildItem -Path $srcParent -Directory | ForEach-Object { "-p '$($_.FullName)'" }) -join " "
+        $sgPython = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
+        if (-not (Test-Path $sgPython)) { $sgPython = $PythonCmd }
         $extra = ($Arguments | ForEach-Object { "'$_'" }) -join " "
-        $cmd = "`$env:PYTHONPATH = '$PSScriptRoot\src'; & '$PythonCmd' -m skillguard.cli ui -p '$p1' -p '$p2' -p '$p3' $extra"
+        $cmd = "`$env:PYTHONPATH = '$PSScriptRoot\src'; & '$sgPython' -m skillguard.cli ui $pFlags $extra"
         Write-Host "Starting SkillGuard Dashboard in background window..." -ForegroundColor Green
         Write-Host "URL: http://127.0.0.1:8765`n" -ForegroundColor Cyan
         Start-Process powershell -WorkingDirectory $PSScriptRoot -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", $cmd

@@ -88,7 +88,7 @@ def evaluate_conflicts(skills: list[SkillNode]) -> list[ConflictReport]:
     return conflicts
 
 
-def predict_problems(skills: list[SkillNode], token_budget: int = 12000) -> list[PredictionReport]:
+def predict_problems(skills: list[SkillNode], token_budget: int = 15000) -> list[PredictionReport]:
     """Predict context bloat, trigger ambiguity, missing guardrails, and brittle paths."""
     predictions: list[PredictionReport] = []
     total_tokens = sum(s.token_count for s in skills)
@@ -146,7 +146,7 @@ def predict_problems(skills: list[SkillNode], token_budget: int = 12000) -> list
     return predictions
 
 
-def analyze(skills: list[SkillNode], token_budget: int = 12000) -> ScanResult:
+def analyze(skills: list[SkillNode], token_budget: int = 15000) -> ScanResult:
     """Run full conflict evaluation and problem prediction."""
     return ScanResult(
         skills=skills,

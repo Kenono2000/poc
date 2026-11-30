@@ -122,6 +122,47 @@ def check(
 
 
 @app.command()
+def compact(
+    project: list[Path] = typer.Option([Path(".")], "--project", "-p", help="Project root directory."),
+) -> None:
+    """Compact all discovered SKILL.md files by stripping blank lines and dividers."""
+    skills = scan_skills(project_dirs=[p.resolve() for p in project])
+    before_tokens = sum(s.token_count for s in skills)
+    changed = 0
+    for s in skills:
+        p = Path(s.path)
+        original = p.read_text(encoding="utf-8")
+        out: list[str] = []
+        in_fm = False
+        fm_done = False
+        for i, line in enumerate(original.splitlines()):
+            stripped = line.rstrip()
+            if i == 0 and stripped == "---":
+                in_fm = True
+                out.append(stripped)
+                continue
+            if in_fm and not fm_done:
+                out.append(stripped)
+                if stripped == "---":
+                    fm_done = True
+                    in_fm = False
+                continue
+            if not stripped or stripped in ("---", "***"):
+                continue
+            out.append(stripped)
+        compacted = "\n".join(out) + "\n"
+        if compacted != original:
+            p.write_text(compacted, encoding="utf-8")
+            changed += 1
+    after_tokens = sum(s.token_count for s in scan_skills(project_dirs=[p.resolve() for p in project]))
+    console.print(
+        f"[bold cyan]SkillGuard Compact[/bold cyan] — "
+        f"Updated [bold]{changed}[/bold]/{len(skills)} files | "
+        f"Tokens: [bold]{before_tokens:,} → {after_tokens:,}[/bold]"
+    )
+
+
+@app.command()
 def ui(
     project: list[Path] = typer.Option([Path(".")], "--project", "-p", help="Project root directory."),
     host: str = typer.Option("127.0.0.1", "--host", help="Bind host."),
