@@ -1,7 +1,7 @@
 # LearnPython.org — All Python Lessons
 **Source:** https://www.learnpython.org/ (28 lessons)
-**Index:** [Hello, World!](#hello-world) | [Variables and Types](#variables-and-types) | [Lists](#lists) | [Basic Operators](#basic-operators) | [String Formatting](#string-formatting) | [Basic String Operations](#basic-string-operations) | [Conditions](#conditions) | [Loops](#loops) | [Functions](#functions) | [Classes and Objects](#classes-and-objects) | [Dictionaries](#dictionaries) | [Modules and Packages](#modules-and-packages) | [Input and Output](#input-and-output) | [Generators](#generators) | [List Comprehensions](#list-comprehensions) | [Lambda functions](#lambda-functions) | [Multiple Function Arguments](#multiple-function-arguments) | [Regular Expressions](#regular-expressions) | [Exception Handling](#exception-handling) | [Sets](#sets) | [Serialization](#serialization) | [Partial functions](#partial-functions) | [Code Introspection](#code-introspection) | [Closures](#closures) | [Decorators](#decorators) | [Map, Filter, Reduce](#map-filter-reduce) | [Parsing CSV Files](#parsing-csv-files) | [DataCamp](#datacamp)
-## Hello, World!
+**Index:** [1. Hello, World!](#1-hello-world) | [2. Variables and Types](#2-variables-and-types) | [3. Lists](#3-lists) | [4. Basic Operators](#4-basic-operators) | [5. String Formatting](#5-string-formatting) | [6. Basic String Operations](#6-basic-string-operations) | [7. Conditions](#7-conditions) | [8. Loops](#8-loops) | [9. Functions](#9-functions) | [10. Classes and Objects](#10-classes-and-objects) | [11. Dictionaries](#11-dictionaries) | [12. Modules and Packages](#12-modules-and-packages) | [13. Input and Output](#13-input-and-output) | [14. Generators](#14-generators) | [15. List Comprehensions](#15-list-comprehensions) | [16. Lambda functions](#16-lambda-functions) | [17. Multiple Function Arguments](#17-multiple-function-arguments) | [18. Regular Expressions](#18-regular-expressions) | [19. Exception Handling](#19-exception-handling) | [20. Sets](#20-sets) | [21. Serialization](#21-serialization) | [22. Partial functions](#22-partial-functions) | [23. Code Introspection](#23-code-introspection) | [24. Closures](#24-closures) | [25. Decorators](#25-decorators) | [26. Map, Filter, Reduce](#26-map-filter-reduce) | [27. Parsing CSV Files](#27-parsing-csv-files) | [28. General Catches, Tips, Hints, and Common Findings](#28-general-catches-tips-hints-and-common-findings)
+## 1. Hello, World!
 **URL:** https://www.learnpython.org/en/Hello%2C_World%21
 Python is a very simple language, and has a very straightforward syntax.
 It encourages programmers to program without boilerplate (prepared) code.
@@ -26,9 +26,7 @@ if x == 1:
     # indented four spaces
     print("x is 1.")
 ```
-### Exercise
-Use the "print" function to print the line "Hello, World!".
-## Variables and Types
+## 2. Variables and Types
 **URL:** https://www.learnpython.org/en/Variables_and_Types
 Python is completely object oriented, and not "statically typed". You do not need to declare variables before using them, or declare their type. Every variable in Python is an object.
 This tutorial will go over a few basic types of variables.
@@ -59,7 +57,7 @@ The difference between the two is that using double quotes makes it easy to incl
 mystring = "Don't worry about apostrophes"
 print(mystring)
 ```
-There are additional variations on defining strings that make it easier to include things such as carriage returns, backslashes and Unicode characters. These are beyond the scope of this tutorial, but are covered in the Python documentation.
+Python also supports escape sequences (`\n`, `\\`) and raw/Unicode strings (see Python docs).
 Simple operators can be executed on numbers and strings:
 ```python
 one = 1
@@ -84,11 +82,12 @@ two = 2
 hello = "hello"
 print(one + two + hello)
 ```
-### Exercise
-The target of this exercise is to create a string, an integer, and a floating point number. The string should be named `mystring` and should contain the word "hello". The floating point number should be named `myfloat` and should contain the number 10.0, and the integer should be named `myint` and should contain the number 20.
-## Lists
+## 3. Lists
 **URL:** https://www.learnpython.org/en/Lists
-Lists are very similar to arrays. They can contain any type of variable, and they can contain as many variables as you wish. Lists can also be iterated over in a very simple manner. Here is an example of how to build a list.
+- Lists are very similar to arrays.
+- They can contain any type of variable, and they can contain as many variables as you wish.
+- Lists can also be iterated over in a very simple manner.
+- Here is an example of how to build a list.
 ```python
 mylist = []
 mylist.append(1)
@@ -106,10 +105,7 @@ Accessing an index which does not exist generates an exception (an error).
 mylist = [1,2,3]
 print(mylist[10])
 ```
-### Exercise
-In this exercise, you will need to add numbers and strings to the correct lists using the "append" list method. You must add the numbers 1,2, and 3 to the "numbers" list, and the words 'hello' and 'world' to the strings variable.
-You will also have to fill in the variable second_name with the second name in the names list, using the brackets operator `[]`. Note that the index is zero-based, so if you want to access the second item in the list, its index will be 1.
-## Basic Operators
+## 4. Basic Operators
 **URL:** https://www.learnpython.org/en/Basic_Operators
 This section explains how to use basic operators in Python.
 #### Arithmetic Operators
@@ -154,14 +150,9 @@ Just as in strings, Python supports forming new lists with a repeating sequence 
 ```python
 print([1,2,3] * 3)
 ```
-### Exercise
-The target of this exercise is to create two lists called `x_list` and `y_list`,
-which contain 10 instances of the variables `x` and `y`, respectively.
-You are also required to create a list called `big_list`, which contains
-the variables `x` and `y`, 10 times each, by concatenating the two lists you have created.
-## String Formatting
+## 5. String Formatting
 **URL:** https://www.learnpython.org/en/String_Formatting
-Python uses C-style string formatting to create new, formatted strings. The "%" operator is used to format a set of variables enclosed in a "tuple" (a fixed size list), together with a format string, which contains normal text together with "argument specifiers", special symbols like "%s" and "%d".
+Python's `%` operator formats a `tuple` of variables into a string using specifiers like `%s` (string) and `%d` (int). Modern Python prefers f-strings (`f"{var}"`).
 Let's say you have a variable called "name" with your user name in it, and you would then like to print(out a greeting to that user.)
 ```python
 # This prints out "Hello, John!"
@@ -187,18 +178,19 @@ Here are some basic argument specifiers you should know:
 `%f - Floating point numbers`
 `%.f - Floating point numbers with a fixed amount of digits to the right of the dot.`
 `%x/%X - Integers in hex representation (lowercase/uppercase)`
-### Exercise
-You will need to write a format string which prints out the data using the following syntax:
-`Hello John Doe. Your current balance is $53.44.`
-## Basic String Operations
+## 6. Basic String Operations
 **URL:** https://www.learnpython.org/en/Basic_String_Operations
 Strings are bits of text. They can be defined as anything between quotes:
 ```python
 astring = "Hello world!"
 astring2 = 'Hello world!'
 ```
-As you can see, the first thing you learned was printing a simple sentence. This sentence was stored by Python as a string. However, instead of immediately printing strings out, we will explore the various things you can do to them.
-You can also use single quotes to assign a string. However, you will face problems if the value to be assigned itself contains single quotes. For example to assign the string in these bracket(single quotes are ' ') you need to use double quotes only like this
+- As you can see, the first thing you learned was printing a simple sentence.
+- This sentence was stored by Python as a string.
+- However, instead of immediately printing strings out, we will explore the various things you can do to them.
+- You can also use single quotes to assign a string.
+- However, you will face problems if the value to be assigned itself contains single quotes.
+- For example to assign the string in these bracket(single quotes are ' ') you need to use double quotes only like this
 ```python
 astring = "Hello world!"
 print("single quotes are ' '")
@@ -209,8 +201,12 @@ That prints out 12, because "Hello world!" is 12 characters long, including punc
 astring = "Hello world!"
 print(astring.index("o"))
 ```
-That prints out 4, because the location of the first occurrence of the letter "o" is 4 characters away from the first character. Notice how there are actually two o's in the phrase - this method only recognizes the first.
-But why didn't it print out 5? Isn't "o" the fifth character in the string? To make things more simple, Python (and most other programming languages) start things at 0 instead of 1. So the index of "o" is 4.
+- That prints out 4, because the location of the first occurrence of the letter "o" is 4 characters away from the first character.
+- Notice how there are actually two o's in the phrase - this method only recognizes the first.
+- But why didn't it print out 5?
+- Isn't "o" the fifth character in the string?
+- To make things more simple, Python (and most other programming languages) start things at 0 instead of 1.
+- So the index of "o" is 4.
 ```python
 astring = "Hello world!"
 print(astring.count("l"))
@@ -221,7 +217,9 @@ astring = "Hello world!"
 print(astring[3:7])
 ```
 This prints a slice of the string, starting at index 3, and ending at index 6. But why 6 and not 7? Again, most programming languages do this - it makes doing math inside those brackets easier.
-If you just have one number in the brackets, it will give you the single character at that index. If you leave out the first number but keep the colon, it will give you a slice from the start to the number you left in. If you leave out the second number, it will give you a slice from the first number to the end.
+- If you just have one number in the brackets, it will give you the single character at that index.
+- If you leave out the first number but keep the colon, it will give you a slice from the start to the number you left in.
+- If you leave out the second number, it will give you a slice from the first number to the end.
 You can even put negative numbers inside the brackets. They are an easy way of starting at the end of the string instead of the beginning. This way, -3 means "3rd character from the end".
 ```python
 astring = "Hello world!"
@@ -251,16 +249,22 @@ astring = "Hello world!"
 print(astring.startswith("Hello"))
 print(astring.endswith("asdfasdfasdf"))
 ```
-This is used to determine whether the string starts with something or ends with something, respectively. The first one will print True, as the string starts with "Hello". The second one will print False, as the string certainly does not end with "asdfasdfasdf".
+- This is used to determine whether the string starts with something or ends with something, respectively.
+- The first one will print True, as the string starts with "Hello".
+- The second one will print False, as the string certainly does not end with "asdfasdfasdf".
 ```python
 astring = "Hello world!"
 afewwords = astring.split(" ")
 ```
 This splits the string into a bunch of strings grouped together in a list. Since this example splits at a space, the first item in the list will be "Hello", and the second will be "world!".
-### Exercise
-Try to fix the code to print out the correct information by changing the string.
-## Conditions
+## 7. Conditions
 **URL:** https://www.learnpython.org/en/Conditions
+```mermaid
+%%{init: {'flowchart': {'nodeSpacing': 15, 'rankSpacing': 25, 'padding': 8}}}%%
+flowchart LR
+    Start["Condition"] -->|"True"| Body["Execute Block"] --> Next["Next / Loop"]
+    Start -->|"False"| Elif["elif / else"] --> Next
+```
 Python uses boolean logic to evaluate conditions. The boolean values True and False are returned when an expression is compared or evaluated. For example:
 ```python
 x = 2
@@ -268,7 +272,8 @@ print(x == 2) # prints out True
 print(x == 3) # prints out False
 print(x < 3) # prints out True
 ```
-Notice that variable assignment is done using a single equals operator "=", whereas comparison between two variables is done using the double equals operator "==". The "not equals" operator is marked as "!=".
+- Notice that variable assignment is done using a single equals operator "=", whereas comparison between two variables is done using the double equals operator "==".
+- The "not equals" operator is marked as "!=".
 #### Boolean operators
 The "and" and "or" boolean operators allow building complex boolean expressions, for example:
 ```python
@@ -286,7 +291,9 @@ name = "John"
 if name in ["John", "Rick"]:
     print("Your name is either John or Rick.")
 ```
-Python uses indentation to define code blocks, instead of brackets. The standard Python indentation is 4 spaces, although tabs and any other space size will work, as long as it is consistent. Notice that code blocks do not need any termination.
+- Python uses indentation to define code blocks, instead of brackets.
+- The standard Python indentation is 4 spaces, although tabs and any other space size will work, as long as it is consistent.
+- Notice that code blocks do not need any termination.
 Here is an example for using Python's "if" statement using code blocks:
 ```python
 statement = False
@@ -331,9 +338,7 @@ Using "not" before a boolean expression inverts it:
 print(not False) # Prints out True
 print((not False) == (False)) # Prints out False
 ```
-### Exercise
-Change the variables in the first section, so that each if statement resolves as True.
-## Loops
+## 8. Loops
 **URL:** https://www.learnpython.org/en/Loops
 There are two types of loops in Python, for and while.
 #### The "for" loop
@@ -343,7 +348,10 @@ primes = [2, 3, 5, 7]
 for prime in primes:
     print(prime)
 ```
-For loops can iterate over a sequence of numbers using the "range" and "xrange" functions. The difference between range and xrange is that the range function returns a new list with numbers of that specified range, whereas xrange returns an iterator, which is more efficient. (Python 3 uses the range function, which acts like xrange). Note that the range function is zero based.
+- For loops can iterate over a sequence of numbers using the "range" and "xrange" functions.
+- The difference between range and xrange is that the range function returns a new list with numbers of that specified range, whereas xrange returns an iterator, which is more efficient.
+- (Python 3 uses the range function, which acts like xrange).
+- Note that the range function is zero based.
 ```python
 # Prints out the numbers 0,1,2,3,4
 for x in range(5):
@@ -382,7 +390,10 @@ for x in range(10):
     print(x)
 ```
 #### Can we use "else" clause for loops?
-Unlike languages like C,CPP.. we can use **else** for loops. When the loop condition of "for" or "while" statement fails then code part in "else" is executed. If a **break** statement is executed inside the for loop then the "else" part is skipped.
+- Unlike languages like C,CPP..
+- we can use **else** for loops.
+- When the loop condition of "for" or "while" statement fails then code part in "else" is executed.
+- If a **break** statement is executed inside the for loop then the "else" part is skipped.
 Note that the "else" part is executed even if there is a **continue** statement.
 Here are a few examples:
 ```python
@@ -401,12 +412,11 @@ for i in range(1, 10):
 else:
     print("this is not printed because for loop is terminated because of break but not due to fail in condition")
 ```
-### Exercise
-Loop through and print out all even numbers from the numbers list in the same order they are received. Don't print any numbers that come after 237 in the sequence.
-## Functions
+## 9. Functions
 **URL:** https://www.learnpython.org/en/Functions
 #### What are Functions?
-Functions are a convenient way to divide your code into useful blocks, allowing us to order our code, make it more readable, reuse it and save some time. Also functions are a key way to define interfaces so programmers can share their code.
+- Functions are a convenient way to divide your code into useful blocks, allowing us to order our code, make it more readable, reuse it and save some time.
+- Also functions are a key way to define interfaces so programmers can share their code.
 #### How do you write functions in Python?
 As we have seen on previous tutorials, Python makes use of blocks.
 A block is a area of code of written in the format of:
@@ -455,12 +465,7 @@ my_function_with_args("John Doe", "a great year!")
 # after this line x will hold the value 3!
 x = sum_two_numbers(1,2)
 ```
-### Exercise
-In this exercise you'll use an existing function, and while adding your own to create a fully functional program.
-- Add a function named `list_benefits()` that returns the following list of strings: "More organized code", "More readable code", "Easier code reuse", "Allowing programmers to share and connect code together"
-- Add a function named `build_sentence(info)` which receives a single argument containing a string and returns a sentence starting with the given string and ending with the string " is a benefit of functions!"
-- Run and see all the functions work together!
-## Classes and Objects
+## 10. Classes and Objects
 **URL:** https://www.learnpython.org/en/Classes_and_Objects
 Objects are an encapsulation of variables and functions into a single entity. Objects get their variables and functions from classes. Classes are essentially a template to create your objects.
 A very basic class would look something like this:
@@ -498,7 +503,9 @@ class MyClass:
 myobjectx = MyClass()
 print(myobjectx.variable)
 ```
-You can create multiple different objects that are of the same class(have the same variables and functions defined).  However, each object contains independent copies of the variables defined in the class.  For instance, if we were to define another object with the "MyClass" class and then change the string in the variable above:
+- You can create multiple different objects that are of the same class(have the same variables and functions defined).
+- However, each object contains independent copies of the variables defined in the class.
+- For instance, if we were to define another object with the "MyClass" class and then change the string in the variable above:
 ```python
 class MyClass:
     variable = "blah"
@@ -534,13 +541,10 @@ class NumberHolder:
 var = NumberHolder(7)
 print(var.returnNumber()) #Prints '7'
 ```
-### Exercise
-We have a class defined for vehicles. Create two new vehicles called car1 and car2.
-Set car1 to be a red convertible worth $60,000.00 with a name of Fer,
-and car2 to be a blue van named Jump worth $10,000.00.
-## Dictionaries
+## 11. Dictionaries
 **URL:** https://www.learnpython.org/en/Dictionaries
-A dictionary is a data type similar to arrays, but works with keys and values instead of indexes. Each value stored in a dictionary can be accessed using a key, which is any type of object (a string, a number, a list, etc.) instead of using its index to address it.
+- A dictionary is a data type similar to arrays, but works with keys and values instead of indexes.
+- Each value stored in a dictionary can be accessed using a key, which is any type of object (a string, a number, a list, etc.) instead of using its index to address it.
 For example, a database of phone numbers could be stored using a dictionary like this:
 ```python
 phonebook = {}
@@ -559,7 +563,9 @@ phonebook = {
 print(phonebook)
 ```
 #### Iterating over dictionaries
-Dictionaries can be iterated over, just like a list. However, a dictionary, unlike a list, does not keep the order of the values stored in it. To iterate over key value pairs, use the following syntax:
+- Dictionaries can be iterated over, just like a list.
+- However, a dictionary, unlike a list, does not keep the order of the values stored in it.
+- To iterate over key value pairs, use the following syntax:
 ```python
 phonebook = {"John" : 938477566,"Jack" : 938377264,"Jill" : 947662781}
 for name, number in phonebook.items():
@@ -586,9 +592,7 @@ phonebook = {
 phonebook.pop("John")
 print(phonebook)
 ```
-### Exercise
-Add "Jake" to the phonebook with the phone number 938273443, and remove Jill from the phonebook.
-## Modules and Packages
+## 12. Modules and Packages
 **URL:** https://www.learnpython.org/en/Modules_and_Packages
 In programming, a module is a piece of software that has a specific functionality.
 For example, when building a ping pong game, one module may be responsible for the game logic, and
@@ -633,9 +637,14 @@ draws the result of the game using a function implemented in the `draw` module c
 the function `draw_game` from the `draw` module, we need to specify in which module the function is
 implemented, using the dot operator. To reference the `draw_game` function from the `game` module,
 we need to import the `draw` module and then call `draw.draw_game()`.
-When the `import draw` directive runs, the Python interpreter looks for a file in the directory in which the script was executed with the module name and a `.py` suffix. In this case it will look for `draw.py`. If it is found, it will be imported. If it's not found, it will continue looking for built-in modules.
+- When the `import draw` directive runs, the Python interpreter looks for a file in the directory in which the script was executed with the module name and a `.py` suffix.
+- In this case it will look for `draw.py`.
+- If it is found, it will be imported.
+- If it's not found, it will continue looking for built-in modules.
 You may have noticed that when importing a module, a `.pyc` file is created. This is a compiled Python file.
-Python compiles files into Python bytecode so that it won't have to parse the files each time modules are loaded. If a `.pyc` file exists, it gets loaded instead of the `.py` file. This process is transparent to the user.
+- Python compiles files into Python bytecode so that it won't have to parse the files each time modules are loaded.
+- If a `.pyc` file exists, it gets loaded instead of the `.py` file.
+- This process is transparent to the user.
 #### Importing module objects to the current namespace
 A namespace is a system where every object is named and can be accessed in Python. We import the function `draw_game` into the main script's namespace by using the `from` command.
 ```python
@@ -647,7 +656,8 @@ def main():
     draw_game(result)
 ```
 You may have noticed that in this example, the name of the module does not precede `draw_game`, because we've specified the module name using the `import` command.
-The advantages of this notation is that you don't have to reference the module over and over. However, a namespace cannot have two objects with the same name, so the `import` command may replace an existing object in the namespace.
+- The advantages of this notation is that you don't have to reference the module over and over.
+- However, a namespace cannot have two objects with the same name, so the `import` command may replace an existing object in the namespace.
 #### Importing all objects from a module
 You can use the `import *` command to import all the objects in a module like this:
 ```python
@@ -679,7 +689,8 @@ def main():
     draw.draw_game(result)
 ```
 #### Module initialization
-The first time a module is loaded into a running Python script, it is initialized by executing the code in the module once. If another module in your code imports the same module again, it will not be loaded again, so local variables inside the module act as a "singleton," meaning they are initialized only once.
+- The first time a module is loaded into a running Python script, it is initialized by executing the code in the module once.
+- If another module in your code imports the same module again, it will not be loaded again, so local variables inside the module act as a "singleton," meaning they are initialized only once.
 You can then use this to initialize objects.
 For example:
 ```python
@@ -741,7 +752,9 @@ help(urllib.urlopen)
 ```
 #### Writing packages
 Packages are namespaces containing multiple packages and modules. They're just directories, but with certain requirements.
-Each package in Python is a directory which **MUST** contain a special file called `__init__.py`. This file, which can be empty, indicates that the directory it's in is a Python package. That way it can be imported the same way as a module.
+- Each package in Python is a directory which **MUST** contain a special file called `__init__.py`.
+- This file, which can be empty, indicates that the directory it's in is a Python package.
+- That way it can be imported the same way as a module.
 If we create a directory called `foo`, which marks the package name, we can then create a module inside that
 package called `bar`. Then we add the `__init__.py` file inside the `foo` directory.
 To use the module `bar`, we can import it in two ways:
@@ -758,9 +771,7 @@ The `__init__.py` file can also decide which modules the package exports as the 
 __init__.py:
 __all__ = ["bar"]
 ```
-### Exercise
-In this exercise, print an alphabetically sorted list of all the functions in the `re` module containing the word `find`.
-## Input and Output
+## 13. Input and Output
 **URL:** https://www.learnpython.org/en/Input_and_Output
 Taking input and showing output in the required way plays an important role in interactive coding. So let's focus on input and output of various data types.
 #### input()
@@ -790,7 +801,8 @@ print(a, b, total)  # prints the first two integers from the first line and the 
 ```
 #### Output formatting
 You might have already noticed that the `print` statement automatically inserts a new line. The use of a comma like in the above code prints the values on a single line separated by a space.
-The `sys` module provides various functions for output formatting, but here we learn how to use basic knowledge of formatting to output in our required way. Let's see a few examples to learn output formatting:
+- The `sys` module provides various functions for output formatting, but here we learn how to use basic knowledge of formatting to output in our required way.
+- Let's see a few examples to learn output formatting:
 ```python
 a = 5
 b = 0.63
@@ -798,13 +810,13 @@ c = "hello"
 print("a is : %d, b is %0.4f, c is %s" % (a, b, c))
 ```
 The output must be self explanatory.
-### Exercise
-Complete the code below so that it reads three integers from a single line, converts each to an `int`, and prints their sum.
-## Generators
+## 14. Generators
 **URL:** https://www.learnpython.org/en/Generators
 Generators are very easy to implement, but a bit difficult to understand.
 Generators are used to create iterators, but with a different approach. Generators are simple functions which return an iterable set of items, one at a time, in a special way.
-When an iteration over a set of item starts using the for statement, the generator is run. Once the generator's function code reaches a "yield" statement, the generator yields its execution back to the for loop, returning a new value from the set. The generator function can generate as many values (possibly infinite) as it wants, yielding each one in its turn.
+- When an iteration over a set of item starts using the for statement, the generator is run.
+- Once the generator's function code reaches a "yield" statement, the generator yields its execution back to the for loop, returning a new value from the set.
+- The generator function can generate as many values (possibly infinite) as it wants, yielding each one in its turn.
 Here is a simple example of a generator function which returns 7 random integers:
 ```python
   import random
@@ -818,17 +830,7 @@ Here is a simple example of a generator function which returns 7 random integers
          print("And the next number is... %d!" %(random_number))
 ```
 This function decides how to generate the random numbers on its own, and executes the yield statements one at a time, pausing in between to yield execution back to the main for loop.
-### Exercise
-Write a generator function which returns the Fibonacci series. They are calculated using the following formula: The first two numbers of the series is always equal to 1, and each consecutive number returned is the sum of the last two numbers.
-Hint: Can you use only two variables in the generator function? Remember that assignments can be done simultaneously. The code
-```python
-a = 1
-b = 2
-a, b = b, a
-print(a, b)
-```
-will simultaneously switch the values of a and b.
-## List Comprehensions
+## 15. List Comprehensions
 **URL:** https://www.learnpython.org/en/List_Comprehensions
 List Comprehensions is a very powerful tool, which creates a new list based on another list, in a single, readable line.
 For example, let's say we need to create a list of integers which specify the length of each word in a certain sentence, but only if the word is not the word "the".
@@ -850,9 +852,7 @@ word_lengths = [len(word) for word in words if word != "the"]
 print(words)
 print(word_lengths)
 ```
-### Exercise
-Using a list comprehension, create a new list called "newlist" out of the list "numbers", which contains only the positive numbers from the list, as integers.
-## Lambda functions
+## 16. Lambda functions
 **URL:** https://www.learnpython.org/en/Lambda_functions
 Normally we define a function using the def keyword somewhere in the code and call it whenever we need to use it.
 ```python
@@ -863,7 +863,8 @@ b = 2
 c = sum(a,b)
 print(c)
 ```
-Now instead of defining the function somewhere and calling it, we can use python's lambda functions, which are inline functions defined at the same place we use it. So we don't need to declare a function somewhere and revisit the code just for a single time use.
+- Now instead of defining the function somewhere and calling it, we can use python's lambda functions, which are inline functions defined at the same place we use it.
+- So we don't need to declare a function somewhere and revisit the code just for a single time use.
 They don't need to have a name, so they also called anonymous functions. We define a lambda function using the keyword lambda.
 ```python
 your_function_name = lambda inputs : output
@@ -877,9 +878,7 @@ c = sum(a,b)
 print(c)
 ```
 Here we are assigning the lambda function to the variable **sum**, and upon giving the arguments i.e. a and b, it works like a normal function.
-### Exercise
-Write a program using lambda functions to check if a number in the given list is odd. Print "True" if the number is odd or "False" if not for each element.
-## Multiple Function Arguments
+## 17. Multiple Function Arguments
 **URL:** https://www.learnpython.org/en/Multiple_Function_Arguments
 Every function in Python receives a predefined number of arguments, if declared normally, like this:
 ```python
@@ -916,12 +915,10 @@ def bar(first, second, third, **options):
 result = bar(1, 2, 3, action = "sum", number = "first")
 print("Result: %d" %(result))
 ```
-The "bar" function receives 3 arguments. If an additional "action" argument is received, and it instructs on summing up the numbers, then the sum is printed out. Alternatively, the function also knows it must return the first argument, if the value of the "number" parameter, passed into the function, is equal to "first".
-### Exercise
-Fill in the `foo` and `bar` functions so they can receive a variable amount of arguments (3 or more)
-The `foo` function must return the amount of extra arguments received.
-The `bar` must return `True` if the argument with the keyword `magicnumber` is worth 7, and `False` otherwise.
-## Regular Expressions
+- The "bar" function receives 3 arguments.
+- If an additional "action" argument is received, and it instructs on summing up the numbers, then the sum is printed out.
+- Alternatively, the function also knows it must return the first argument, if the value of the "number" parameter, passed into the function, is equal to "first".
+## 18. Regular Expressions
 **URL:** https://www.learnpython.org/en/Regular_Expressions
 Regular Expressions (sometimes shortened to regexp, regex, or re) are a
 tool for matching patterns in text. In Python, we have the re module.
@@ -945,8 +942,14 @@ So, the following lines would be matched by that regex:
 docs.
 As an example of a "proper" email-matching regex (like the one in the
 exercise), see this
-## Exception Handling
+## 19. Exception Handling
 **URL:** https://www.learnpython.org/en/Exception_Handling
+```mermaid
+%%{init: {'flowchart': {'nodeSpacing': 15, 'rankSpacing': 25, 'padding': 8}}}%%
+flowchart LR
+    Try["try block"] -->|"Error"| Except["except handler"] --> Finally["finally (always)"]
+    Try -->|"No Error"| Else["else block"] --> Finally
+```
 When programming, errors happen. It's just a fact of life.
 Perhaps the user gave bad input. Maybe a network resource was
 unavailable. Maybe the program ran out of memory. Or the programmer
@@ -984,9 +987,7 @@ catch_this()
 There, that wasn't too hard! You can do that with any exception. For
 more details on handling exceptions, look no further than the
 Python Docs
-### Exercise
-Handle all the exception! Think back to the previous lessons to return the last name of the actor.
-## Sets
+## 20. Sets
 **URL:** https://www.learnpython.org/en/Sets
 Sets are lists with no duplicate entries. Let's say you want to collect a list of words used in a paragraph:
 ```python
@@ -1028,7 +1029,7 @@ b = set(["John", "Jill"])
 print(a.union(b))
 ```
 In the exercise below, use the given lists to print out a set containing all the participants from event A which did not attend event B.
-## Serialization
+## 21. Serialization
 **URL:** https://www.learnpython.org/en/Serialization
 Python provides built-in JSON libraries to encode and decode JSON.
 In Python 2.5, the simplejson module is used, whereas in Python 2.7, the json module is used. Since this interpreter uses Python 2.7, we'll be using json.
@@ -1036,7 +1037,11 @@ In order to use the json module, it must first be imported:
 ```python
 import json
 ```
-There are two basic formats for JSON data.  Either in a string or the object datastructure.  The object datastructure, in Python, consists of lists and dictionaries nested inside each other.  The object datastructure allows one to use python methods (for lists and dictionaries) to add, list, search and remove elements from the datastructure.  The String format is mainly used to pass the data into another program or load into a datastructure.
+- There are two basic formats for JSON data.
+- Either in a string or the object datastructure.
+- The object datastructure, in Python, consists of lists and dictionaries nested inside each other.
+- The object datastructure allows one to use python methods (for lists and dictionaries) to add, list, search and remove elements from the datastructure.
+- The String format is mainly used to pass the data into another program or load into a datastructure.
 To load JSON back to a data structure, use the "loads" method.  This method takes a string and turns it back into the json object datastructure:
 ```python
 import json
@@ -1056,7 +1061,7 @@ pickled_string = pickle.dumps([1, 2, 3, "a", "b", "c"])
 print(pickle.loads(pickled_string))
 ```
 The aim of this exercise is to print out the JSON string with key-value pair "Me" : 800 added to it.
-## Partial functions
+## 22. Partial functions
 **URL:** https://www.learnpython.org/en/Partial_functions
 You can create partial functions in python by using the partial function from the functools library.
 Partial functions allow one to derive a function with x parameters to a function with fewer parameters and fixed values set for the more limited function.
@@ -1075,9 +1080,7 @@ print(dbl(4))
 ```
 An important note:  the default values will start replacing variables from the left.  The 2 will replace x.
 y will equal 4 when dbl(4) is called.  It does not make a difference in this example, but it does in the example below.
-### Exercise
-Edit the function provided by calling partial() and replacing the first three variables in func(). Then print with the new partial function using only one input variable so that the output equals 60.
-## Code Introspection
+## 23. Code Introspection
 **URL:** https://www.learnpython.org/en/Code_Introspection
 Code introspection is the ability to examine classes, functions and keywords to know what they are, what they do and what they know.
 Python provides several functions and utilities for code introspection.
@@ -1095,12 +1098,13 @@ __doc__
 __name__
 ```
 Often the most important one is the help function, since you can use it to find what other functions do.
-### Exercise
-Print a list of all attributes of the given Vehicle object.
-## Closures
+## 24. Closures
 **URL:** https://www.learnpython.org/en/Closures
 A Closure is a function object that remembers values in enclosing scopes even if they are not present in memory. Let us get to it step by step
-Firstly, a **Nested Function** is a function defined inside another function. It's very important to note that the nested functions can access the variables of the enclosing scope. However, at least in python, they are only readonly. However, one can use the "nonlocal" keyword explicitly with these variables in order to modify them.
+- Firstly, a **Nested Function** is a function defined inside another function.
+- It's very important to note that the nested functions can access the variables of the enclosing scope.
+- However, at least in python, they are only readonly.
+- However, one can use the "nonlocal" keyword explicitly with these variables in order to modify them.
 For example:
 ```python
 def transmit_to_space(message):
@@ -1144,13 +1148,17 @@ And we call the function as follows:
   fun2 = transmit_to_space("Burn the Sun!")
   fun2()
 ```
-Even though the execution of the "transmit_to_space()" was completed, the message was rather preserved. This technique by which the data is attached to some code even after end of those other original functions is called as closures in python
+- Even though the execution of the "transmit_to_space()" was completed, the message was rather preserved.
+- This technique by which the data is attached to some code even after end of those other original functions is called as closures in python
 ADVANTAGE : Closures can avoid use of global variables and provides some form of data hiding.(Eg. When there are few methods in a class, use closures instead).
 Also, Decorators in Python make extensive use of closures.
-### Exercise
-Make a nested loop and a python closure to make functions to get multiple multiplication functions using closures. That is using closures, one could make functions to create multiply_with_5() or multiply_with_4() functions using closures.
-## Decorators
+## 25. Decorators
 **URL:** https://www.learnpython.org/en/Decorators
+```mermaid
+%%{init: {'flowchart': {'nodeSpacing': 15, 'rankSpacing': 25, 'padding': 8}}}%%
+flowchart LR
+    Call["func(x)"] --> Wrap["wrapper(*args, **kwargs)"] --> Pre["Pre-logic"] --> Orig["Original func"] --> Post["Post-logic"]
+```
 Decorators allow you to make simple modifications to callable objects like functions, methods, or classes. We shall deal with functions for this tutorial. The syntax
 ```python
 @decorator
@@ -1219,17 +1227,18 @@ return_num(5) # should return 15
 ```
 You can do anything you want with the old function, even completely ignore it! Advanced decorators can also manipulate the doc string and argument number.
 For some snazzy decorators, go to http://wiki.python.org/moin/PythonDecoratorLibrary.
-### Exercise
-Make a decorator factory which returns a decorator that decorates functions with one argument. The factory should take one argument, a type, and then returns a decorator that makes function should check if the input is the correct type. If it is wrong, it should print("Bad Type") (In reality, it should raise an error, but error raising isn't in this tutorial). Look at the tutorial code and expected output to see what it is if you are confused (I know I would be.) Using isinstance(object, type_of_object) or type(object) might help.
-## Map, Filter, Reduce
+## 26. Map, Filter, Reduce
 **URL:** https://www.learnpython.org/en/Map%2C_Filter%2C_Reduce
 ### Tutorial
-Map, Filter, and Reduce are paradigms of functional programming. They allow the programmer (you) to write simpler, shorter code, without neccessarily needing to bother about intricacies like loops and branching.
-Essentially, these three functions allow you to apply a function across a number of iterables, in one fell swoop. `map` and `filter` come built-in with Python (in the `__builtins__` module) and require no importing. `reduce`, however, needs to be imported as it resides in the `functools` module. Let's get a better understanding of how they all work, starting with `map`.
+`map`, `filter`, and `reduce` apply functions across iterables without manual loops or branching.
+`map` and `filter` are built-ins; `reduce` is imported from `functools`.
 ##### Map
 The `map()` function in python has the following syntax:
 `map(func, *iterables)`
-Where `func` is the function on which each element in `iterables` (as many as they are) would be applied on. Notice the asterisk(`*`) on `iterables`? It means there can be as many iterables as possible, in so far `func` has that exact number as required input arguments. Before we move on to an example, it's important that you note the following:
+- Where `func` is the function on which each element in `iterables` (as many as they are) would be applied on.
+- Notice the asterisk(`*`) on `iterables`?
+- It means there can be as many iterables as possible, in so far `func` has that exact number as required input arguments.
+- Before we move on to an example, it's important that you note the following:
 - In Python 2, the `map()` function returns a list. In Python 3, however, the function returns a `map object` which is a generator object. To get the result as a list, the built-in `list()` function can be called on the map object. i.e. `list(map(func, *iterables))`
 - The number of arguments to `func` must be the number of `iterables` listed.
 Let's see how these rules play out with the following examples.
@@ -1250,10 +1259,18 @@ my_pets = ['alfred', 'tabitha', 'william', 'arla']
 uppered_pets = list(map(str.upper, my_pets))
 print(uppered_pets)
 ```
-Which would also output the same result. Note that using the defined `map()` syntax above, `func` in this case is `str.upper` and `iterables` is the `my_pets` list -- just one iterable. Also note that we did not call the `str.upper` function (doing this: `str.upper()`), as the map function does that for us on *each element in the `my_pets` list*.
-What's more important to note is that the `str.upper` function requires only **one** argument by definition and so we passed just **one** iterable to it. So, *if the function you're passing requires two, or three, or n arguments*, then *you need to pass in two, three or n iterables to it*. Let me clarify this with another example.
-Say I have a list of circle areas that I calculated somewhere, all in five decimal places. And I need to round each element in the list up to its position decimal places, meaning that I have to round up the first element in the list to one decimal place, the second element in the list to two decimal places, the third element in the list to three decimal places, etc. With `map()` this is a piece of cake. Let's see how.
-Python already blesses us with the `round()` built-in function that takes two arguments -- the number to round up and the number of decimal places to round the number up to. So, since the function requires **two** arguments, we need to pass in **two** iterables.
+- Which would also output the same result.
+- Note that using the defined `map()` syntax above, `func` in this case is `str.upper` and `iterables` is the `my_pets` list -- just one iterable.
+- Also note that we did not call the `str.upper` function (doing this: `str.upper()`), as the map function does that for us on *each element in the `my_pets` list*.
+- What's more important to note is that the `str.upper` function requires only **one** argument by definition and so we passed just **one** iterable to it.
+- So, *if the function you're passing requires two, or three, or n arguments*, then *you need to pass in two, three or n iterables to it*.
+- Let me clarify this with another example.
+- Say I have a list of circle areas that I calculated somewhere, all in five decimal places.
+- And I need to round each element in the list up to its position decimal places, meaning that I have to round up the first element in the list to one decimal place, the second element in the list to two decimal places, the third element in the list to three decimal places, etc.
+- With `map()` this is a piece of cake.
+- Let's see how.
+- Python already blesses us with the `round()` built-in function that takes two arguments -- the number to round up and the number of decimal places to round the number up to.
+- So, since the function requires **two** arguments, we need to pass in **two** iterables.
 ```python
 # Python 3
 circle_areas = [3.56773, 5.57668, 4.00914, 56.24241, 9.01344, 32.00013]
@@ -1261,9 +1278,20 @@ result = list(map(round, circle_areas, range(1, 7)))
 print(result)
 ```
 See the beauty of `map()`? Can you imagine the flexibility this evokes?
-The `range(1, 7)` function acts as the second argument to the `round` function (the number of required decimal places per iteration). So as `map` iterates through `circle_areas`, during the first iteration, the first element of `circle_areas`, `3.56773` is passed along with the first element of `range(1,7)`, `1` to `round`, making it effectively become `round(3.56773, 1)`. During the second iteration, the second element of `circle_areas`, `5.57668` along with the second element of `range(1,7)`, `2` is passed to `round` making it translate to `round(5.57668, 2)`. This happens until the end of the `circle_areas` list is reached.
-I'm sure you're wondering: "What if I pass in an iterable less than or more than the length of the first iterable? That is, what if I pass `range(1, 3)` or `range(1, 9999)` as the second iterable in the above function". And the answer is simple: nothing! Okay, that's not true. "Nothing" happens in the sense that the `map()` function will not raise any exception, it will simply iterate over the elements until it can't find a second argument to the function, at which point it simply stops and returns the result.
-So, for example, if you evaluate `result = list(map(round, circle_areas, range(1, 3)))`, you won't get any error even as the length of `circle_areas` and the length of `range(1, 3)` differ. Instead, this is what Python does: It takes the first element of `circle_areas` and the first element of `range(1,3)` and passes it to `round`. `round` evaluates it then saves the result. Then it goes on to the second iteration, second element of `circle_areas` and second element of `range(1,3)`, `round` saves it again. Now, in the third iteration (`circle_areas` has a third element), Python takes the third element of `circle_areas` and then tries to take the third element of `range(1,3)` but since `range(1,3)` does not have a third element, Python simply stops and returns the result, which in this case would simply be `[3.6, 5.58]`.
+- The `range(1, 7)` function acts as the second argument to the `round` function (the number of required decimal places per iteration).
+- So as `map` iterates through `circle_areas`, during the first iteration, the first element of `circle_areas`, `3.56773` is passed along with the first element of `range(1,7)`, `1` to `round`, making it effectively become `round(3.56773, 1)`.
+- During the second iteration, the second element of `circle_areas`, `5.57668` along with the second element of `range(1,7)`, `2` is passed to `round` making it translate to `round(5.57668, 2)`.
+- This happens until the end of the `circle_areas` list is reached.
+- I'm sure you're wondering: "What if I pass in an iterable less than or more than the length of the first iterable?
+- That is, what if I pass `range(1, 3)` or `range(1, 9999)` as the second iterable in the above function".
+- And the answer is simple: nothing!
+- Okay, that's not true.
+- "Nothing" happens in the sense that the `map()` function will not raise any exception, it will simply iterate over the elements until it can't find a second argument to the function, at which point it simply stops and returns the result.
+- So, for example, if you evaluate `result = list(map(round, circle_areas, range(1, 3)))`, you won't get any error even as the length of `circle_areas` and the length of `range(1, 3)` differ.
+- Instead, this is what Python does: It takes the first element of `circle_areas` and the first element of `range(1,3)` and passes it to `round`.
+- `round` evaluates it then saves the result.
+- Then it goes on to the second iteration, second element of `circle_areas` and second element of `range(1,3)`, `round` saves it again.
+- Now, in the third iteration (`circle_areas` has a third element), Python takes the third element of `circle_areas` and then tries to take the third element of `range(1,3)` but since `range(1,3)` does not have a third element, Python simply stops and returns the result, which in this case would simply be `[3.6, 5.58]`.
 Go ahead, try it.
 ```python
 # Python 3
@@ -1272,7 +1300,10 @@ result = list(map(round, circle_areas, range(1, 3)))
 print(result)
 ```
 The same thing happens if `circle_areas` is less than the length of the second iterable. Python simply stops when it can't find the next element in one of the iterables.
-To consolidate our knowledge of the `map()` function, we are going to use it to implement our own custom `zip()` function. The `zip()` function is a function that takes a number of iterables and then creates a tuple containing each of the elements in the iterables. Like `map()`, in Python 3, it returns a generator object, which can be easily converted to a list by calling the built-in `list` function on it. Use the below interpreter session to get a grip of `zip()` before we create ours with `map()`
+- To consolidate our knowledge of the `map()` function, we are going to use it to implement our own custom `zip()` function.
+- The `zip()` function is a function that takes a number of iterables and then creates a tuple containing each of the elements in the iterables.
+- Like `map()`, in Python 3, it returns a generator object, which can be easily converted to a list by calling the built-in `list` function on it.
+- Use the below interpreter session to get a grip of `zip()` before we create ours with `map()`
 ```python
 # Python 3
 my_strings = ['a', 'b', 'c', 'd', 'e']
@@ -1290,10 +1321,15 @@ results = list(map(lambda x, y: (x, y), my_strings, my_numbers))
 print(results)
 ```
 Just look at that! We have the same result as `zip`.
-Did you also notice that I didn't even need to create a function using the `def my_function()` standard way? That's how flexible `map()`, and Python in general, is! I simply used a `lambda` function. This is not to say that using the standard function definition method (of `def function_name()`) isn't allowed, it still is. I simply preferred to write less code (be "Pythonic").
+- Did you also notice that I didn't even need to create a function using the `def my_function()` standard way?
+- That's how flexible `map()`, and Python in general, is!
+- I simply used a `lambda` function.
+- This is not to say that using the standard function definition method (of `def function_name()`) isn't allowed, it still is.
+- I simply preferred to write less code (be "Pythonic").
 That's all about map. Onto `filter()`
 ##### Filter
-While `map()` passes each element in the iterable through a function and returns the result of all elements having passed through the function, `filter()`, first of all, requires the function to return boolean values (true or false) and then passes each element in the iterable through the function, "filtering" away those that are false. It has the following syntax:
+- While `map()` passes each element in the iterable through a function and returns the result of all elements having passed through the function, `filter()`, first of all, requires the function to return boolean values (true or false) and then passes each element in the iterable through the function, "filtering" away those that are false.
+- It has the following syntax:
 `filter(func, iterable)`
 The following points are to be noted regarding `filter()`:
 - Unlike `map()`, only one iterable is required.
@@ -1309,7 +1345,9 @@ def is_A_student(score):
 over_75 = list(filter(is_A_student, scores))
 print(over_75)
 ```
-The next example will be a palindrome detector. A "palindrome" is a word, phrase, or sequence that reads the same backwards as forwards. Let's filter out words that are palindromes from a tuple (`iterable`) of suspected palindromes.
+- The next example will be a palindrome detector.
+- A "palindrome" is a word, phrase, or sequence that reads the same backwards as forwards.
+- Let's filter out words that are palindromes from a tuple (`iterable`) of suspected palindromes.
 ```python
 # Python 3
 dromes = ("demigod", "rewire", "madam", "freer", "anutforajaroftuna", "kiosk")
@@ -1321,8 +1359,11 @@ Pretty neat huh? Finally, `reduce()`
 ##### Reduce
 `reduce` applies a function **of two arguments** cumulatively to the elements of an iterable, optionally starting with an initial argument. It has the following syntax:
 `reduce(func, iterable[, initial])`
-Where `func` is the function on which each element in the `iterable` gets cumulatively applied to, and `initial` is the optional value that gets placed before the elements of the iterable in the calculation, and serves as a default when the iterable is empty. The following should be noted about `reduce()`:
-1. `func` requires two arguments, the first of which is the first element in `iterable` (if `initial` is not supplied) and the second element in `iterable`. If `initial` is supplied, then it becomes the first argument to `func` and the first element in `iterable` becomes the second element.
+- Where `func` is the function on which each element in the `iterable` gets cumulatively applied to, and `initial` is the optional value that gets placed before the elements of the iterable in the calculation, and serves as a default when the iterable is empty.
+- The following should be noted about `reduce()`:
+- 1.
+- `func` requires two arguments, the first of which is the first element in `iterable` (if `initial` is not supplied) and the second element in `iterable`.
+- If `initial` is supplied, then it becomes the first argument to `func` and the first element in `iterable` becomes the second element.
 2. `reduce` "reduces" (I know, forgive me) `iterable` into a single value.
 As usual, let's see some examples.
 Let's create our own version of Python's built-in `sum()` function. The `sum()` function returns the sum of all the items in the iterable passed to it.
@@ -1337,7 +1378,10 @@ print(result)
 ```
 The result, as you'll expect is `68`.
 So, what happened?
-As usual, it's all about iterations: `reduce` takes the first and second elements in `numbers` and passes them to `custom_sum` respectively. `custom_sum` computes their sum and returns it to `reduce`. `reduce` then takes that result and applies it as the first element to `custom_sum` and takes the next element (third) in `numbers` as the second element to `custom_sum`. It does this continuously (cumulatively) until `numbers` is exhausted.
+- As usual, it's all about iterations: `reduce` takes the first and second elements in `numbers` and passes them to `custom_sum` respectively.
+- `custom_sum` computes their sum and returns it to `reduce`.
+- `reduce` then takes that result and applies it as the first element to `custom_sum` and takes the next element (third) in `numbers` as the second element to `custom_sum`.
+- It does this continuously (cumulatively) until `numbers` is exhausted.
 Let's see what happens when I use the optional `initial` value.
 ```python
 # Python 3
@@ -1350,12 +1394,13 @@ print(result)
 ```
 The result, as you'll expect, is `78` because `reduce`, initially, uses `10` as the first argument to `custom_sum`.
 That's all about Python's Map, Reduce, and Filter. Try on the below exercises to help ascertain your understanding of each function.
-### Exercise
-In this exercise, you'll use each of `map`, `filter`, and `reduce` to fix broken code.
-## Parsing CSV Files
+## 27. Parsing CSV Files
 **URL:** https://www.learnpython.org/en/Parsing_CSV_Files
 #### What is CSV?
-CSV stands for 'Comma Separated Values'. CSV format is the most common import and export format for databases and spreadsheets. A CSV file is a simple text file that contains a list of data. They mostly use the comma(,) character to delimit data, but sometimes use other characters i.e semicolons or tabs.
+- CSV stands for 'Comma Separated Values'.
+- CSV format is the most common import and export format for databases and spreadsheets.
+- A CSV file is a simple text file that contains a list of data.
+- They mostly use the comma(,) character to delimit data, but sometimes use other characters i.e semicolons or tabs.
 Sample CSV data:
 ...
 column 1 name,column 2 name, column 3 name
@@ -1391,7 +1436,10 @@ For example:
 with open(filename, 'r') as csvfile:
     csvreader = csv.reader(csvfile)
 ```
-Here, we first open the CSV file in READ mode and name the file onject as csvfile. We use context manager to open file so that we don't have to worry about closing file. csv.reader function takes file object as input and returns an iterable object. We save the iterable object as csvreader.
+- Here, we first open the CSV file in READ mode and name the file onject as csvfile.
+- We use context manager to open file so that we don't have to worry about closing file.
+- csv.reader function takes file object as input and returns an iterable object.
+- We save the iterable object as csvreader.
 As we know, csvreader is an iterable object and therefore we can iterate using for loop:
 example 1:
 ```python
@@ -1412,9 +1460,13 @@ with open(filename, 'r') as csvfile:
     for row in csvreader:
         print(row)
 ```
-In example 1, you would see all rows printed on console along with header. In example 2, .next() method reads header in fields object and advances the iterator to next row and therefore all rows are printed except the header.
+- In example 1, you would see all rows printed on console along with header.
+- In example 2, .next() method reads header in fields object and advances the iterator to next row and therefore all rows are printed except the header.
 How to write in a CSV File-
-To write in a csv file, csv module provides csv.writer function. To write data, we first open the CSV file in WRITE mode('w'). The file object is named as csvfile. We save the csv.writer object as csvwriter.
+- To write in a csv file, csv module provides csv.writer function.
+- To write data, we first open the CSV file in WRITE mode('w').
+- The file object is named as csvfile.
+- We save the csv.writer object as csvwriter.
 Example:
 #declare header
 fields = ['column1','column2', 'column3']
@@ -1442,14 +1494,18 @@ with open('newfilename.csv', 'w') as f2:
         for row in reader:
             csvwriter.writerow(row)
 ```
-Here, we are opening 'newfilename.csv' in 'W' mode as f2 and opening 'mycsvfile.csv' in 'r' mode as f1. We are making use of .next(), .reader(),.writer(), .writerow() functions of csv module. Using .next(), we are advancing the reader pointer and using csvwriter.writerow() we are writing incoming row one at a time.
+- Here, we are opening 'newfilename.csv' in 'W' mode as f2 and opening 'mycsvfile.csv' in 'r' mode as f1.
+- We are making use of .next(), .reader(),.writer(), .writerow() functions of csv module.
+- Using .next(), we are advancing the reader pointer and using csvwriter.writerow() we are writing incoming row one at a time.
 #### DictReader and DictWriter classes in Python
 below are two important classes in python to read and write csv files.
 csv.Dictwriter class
 csv.DictReader class
-The DictReader and DictWriter are classes available in Python for reading and writing to CSV. Although they are similar to the reader and writer functions, these classes use dictionary objects to read and write to csv files.
+- The DictReader and DictWriter are classes available in Python for reading and writing to CSV.
+- Although they are similar to the reader and writer functions, these classes use dictionary objects to read and write to csv files.
 DictReader:
-It creates an object which maps the information read into a dictionary whose keys are given by the fieldnames parameter. This parameter is optional, but when not specified in the file, the first row data becomes the keys of the dictionary.
+- It creates an object which maps the information read into a dictionary whose keys are given by the fieldnames parameter.
+- This parameter is optional, but when not specified in the file, the first row data becomes the keys of the dictionary.
 Example csv(info.csv)
 .....
 firstname, lastname
@@ -1465,7 +1521,9 @@ Example:
         print(row['firstname'], row['lastname'])
 ```
 DictWriter:
-The csv.DictWriter class operates like a regular writer but maps Python dictionaries into CSV rows. The fieldnames parameter is a sequence of keys that identify the order in which values in the dictionary passed to the writerow() method are written to the CSV file. The class is defined as csv.DictWriter(csvfile, fieldnames, restval='', extrasaction='raise', dialect='excel', *args, **kwds)
+- The csv.DictWriter class operates like a regular writer but maps Python dictionaries into CSV rows.
+- The fieldnames parameter is a sequence of keys that identify the order in which values in the dictionary passed to the writerow() method are written to the CSV file.
+- The class is defined as csv.DictWriter(csvfile, fieldnames, restval='', extrasaction='raise', dialect='excel', *args, **kwds)
 Example:
 ```python
     import csv
@@ -1478,36 +1536,34 @@ Example:
         writer.writerow({'firstname' : 'Tom', 'last_name': 'Brown'})
         writer.writerow({'firstname' : 'Henry', 'last_name': 'Smith'})
 ```
-### Exercise
-In this exercise, you will be working with CSV data. Your task is to create a Python program that reads data from a CSV file and writes it to another CSV file, ensuring that only rows where the value in the first column is greater than 50 are included in the output file.
-## DataCamp
-**URL:** https://www.learnpython.org/en/DataCamp
-This section does not exist yet.
-To contribute tutorials, simply fork the following repository:
-https://github.com/ronreiter/interactive-tutorials
-Then you may add or edit tutorials, and then send me a pull request.
-To write a tutorial, simply create a Markdown page under the relevant directory in the `tutorials` directory, and link it in the welcome screen in the relevant section. After adding it, please make sure that it linked correctly by running the Flask web server.
-To link to the tutorial that you have created, create a link from the page you would like to link from (usually the `Welcome.md` page) using double brackets.
-Each tutorial consists of a brief explanation of the subject, and a short exercise which will test the user. Once the user has finished modifying the code according to the exercise, it should execute to print out the expected output that you will provide.
-Every tutorial must have the following structure:
-#### File name.md
-```python
-Tutorial
---------
-Here you may write text that explains a certain feature.
-Exercise
---------
-Here you will need to write the purpose of the exercise. Finishing the exercise correctly
-must be accomplished using the new feature that you are explaining.
-Tutorial Code
--------------
-Write a code block that will appear on the interpreter window. For example, you may
-write an empty function, which the user must complete in order to finish the exercise.
-Expected Output
----------------
-Write a code block that will describe the exact output expected from the modified code,
-if it has been modified correctly.
-Solution
---------
-Write the solution code to the problem.
+## 28. General Catches, Tips, Hints, and Common Findings
+### Collections Comparison and Default Values
+```mermaid
+%%{init: {'flowchart': {'nodeSpacing': 15, 'rankSpacing': 25, 'padding': 8}}}%%
+flowchart TD
+    Need{"Data Need?"} -->|"Key-Value"| Dict["dict (O(1) lookup)"]
+    Need -->|"Unique Items"| Set["set (O(1) in)"]
+    Need -->|"Ordered Sequence"| Mut{"Mutable?"}
+    Mut -->|"Yes, mixed"| List["list"]
+    Mut -->|"Yes, numeric"| Arr["array.array"]
+    Mut -->|"No / Hashable"| Tup["tuple"]
 ```
+| Type | Properties | Get Default Value | Best For |
+|---|---|---|---|
+| **`list`** `[1, "a"]` | Mutable, ordered, mixed types, `O(n)` `in` | `seq[i] if -len(seq) <= i < len(seq) else default` | General-purpose ordered sequences |
+| **`tuple`** `(1, "a")` | Immutable, ordered, mixed types, hashable | `seq[i] if -len(seq) <= i < len(seq) else default` | Fixed records, dict keys, multi-return |
+| **`array.array`** `array("i", [1, 2])` | Mutable, ordered, **single C type**, `O(n)` `in` | `seq[i] if -len(seq) <= i < len(seq) else default` | Compact numeric sequences |
+| **`set`** `{1, 2}` | Mutable, unordered, unique, hashable, `O(1)` `in` | `next(iter(s), default)` | Deduplication, fast membership, set math |
+| **`dict`** `{"a": 1}` | Mutable, insertion-ordered, unique keys, `O(1)` lookup | `d.get("k", default)` / `d.setdefault("k", default)` | Key-value mappings, fast lookups |
+- **Tip:** `next(iter(x), default)` works on any iterable (`list`, `tuple`, `array`, `set`, generator) to safely grab the first item.
+### Common Catches and Reminders
+| Topic | Common Catch / Trap | Quick Fix / Reminder |
+|---|---|---|
+| **Mutable Defaults** | `def f(x, acc=[]):` shares one list across calls | Use `acc=None` and `acc = [] if acc is None else acc` |
+| **Identity vs Equality** | `is` checks memory identity, not value (`==`) | Use `is` only for `None`, `True`, `False`, sentinels |
+| **Late Binding** | `[lambda: i for i in range(3)]` all return `2` | Bind loop var: `[lambda i=i: i for i in range(3)]` |
+| **Loop Membership** | `x in my_list` inside a loop is `O(n^2)` | Convert to a `set` for `O(1)` average lookup |
+| **String Building** | `s += part` in a loop is `O(n^2)` | Collect parts in a list and use `"".join(parts)` |
+| **Dict Mutation** | Modifying a `dict` while iterating raises `RuntimeError` | Iterate over `list(d.keys())` or build a new `dict` |
+| **File & Resource Safety** | `open()` without `with` leaks handles on error | Always use `with open(..., encoding="utf-8") as f:` |
+| **Bare Except** | `except:` catches `KeyboardInterrupt` / `SystemExit` | Catch specific exceptions and never `except Exception: pass` |
