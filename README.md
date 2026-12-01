@@ -88,5 +88,3 @@ flowchart TB
    - **`token_bloat` (`critical`)**: Move large examples or reference tables into a `references/` subfolder.
    - **`brittle_path` (`warning`)**: Replace hardcoded machine paths with relative paths or environment variables.
 3. **Automate in CI / pre-commit**: Run `skillguard check --project .` on every commit to prevent regressions.
-
-
