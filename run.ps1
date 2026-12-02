@@ -458,6 +458,7 @@ function Invoke-WorkspaceAction {
         }
         $ServiceMap = [ordered]@{
             8000  = "FastAPI Gateway (enterprise-rag)"
+            8001  = "MCP Gateway HTTP/SSE (enterprise-rag)"
             8501  = "Streamlit UI (enterprise-rag)"
             8765  = "SkillGuard Web Dashboard (poc)"
             6274  = "MCP Inspector UI (enterprise-rag)"
@@ -476,6 +477,17 @@ function Invoke-WorkspaceAction {
             Write-Host "  * Port $($port.ToString().PadRight(6)) " -NoNewline
             Write-Host ("[$label]".PadRight(12)) -ForegroundColor $color -NoNewline
             Write-Host " $desc" -ForegroundColor White
+        }
+        $mcpStdioProcs = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match "app\.mcp" })
+        if ($mcpStdioProcs.Count -gt 0) {
+            $mcpPids = ($mcpStdioProcs | ForEach-Object { $_.ProcessId }) -join ", "
+            Write-Host "  * MCP stdio   " -NoNewline
+            Write-Host ("[RUNNING]".PadRight(12)) -ForegroundColor Green -NoNewline
+            Write-Host " MCP Gateway stdio (PIDs: $mcpPids)" -ForegroundColor White
+        } else {
+            Write-Host "  * MCP stdio   " -NoNewline
+            Write-Host ("[STOPPED]".PadRight(12)) -ForegroundColor DarkGray -NoNewline
+            Write-Host " MCP Gateway stdio (python -m app.mcp)" -ForegroundColor White
         }
 
         # 4. Docker Containers
@@ -972,7 +984,7 @@ function Invoke-WorkspaceAction {
                 $addrStr = if ($addrList.Count -gt 0) { $addrList -join ", " } else { "*" }
                 $detailStr = "$($info.ServiceDesc) ($addrStr)"
 
-                $portColor = if ($p -in 8000, 8501, 8765, 5173, 5432, 6274, 11434) { "Green" } else { "White" }
+                $portColor = if ($p -in 8000, 8001, 8501, 8765, 5173, 5432, 6274, 11434) { "Green" } else { "White" }
 
                 Write-Host ("{0,-7}" -f $p) -ForegroundColor $portColor -NoNewline
                 Write-Host (" {0,-17}" -f $procDisplay) -ForegroundColor Yellow -NoNewline
@@ -982,6 +994,15 @@ function Invoke-WorkspaceAction {
             }
 
             Write-Host "`nTotal active ports listed: $displayedCount (labeled 4-digit ports only; filtered out: 'system', 'onedrive', 'antigravity')" -ForegroundColor Green
+        }
+        $mcpStdioProcs = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match "app\.mcp" })
+        if ($mcpStdioProcs.Count -gt 0) {
+            Write-Host "`n[MCP stdio Processes]" -ForegroundColor Cyan
+            foreach ($mp in $mcpStdioProcs) {
+                Write-Host ("  * PID {0,-7} {1,-12} {2}" -f $mp.ProcessId, $mp.Name, $mp.CommandLine) -ForegroundColor Green
+            }
+        } else {
+            Write-Host "`n[MCP stdio Processes] None running." -ForegroundColor DarkGray
         }
         Write-Host ""
     }
