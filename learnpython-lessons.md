@@ -1,5 +1,39 @@
 # LearnPython.org — All Python Lessons
 **Source:** https://www.learnpython.org/ (28 lessons)
+
+## Table of Contents
+
+| # | Topic | Anchor |
+|---|-------|--------|
+| 1 | Hello, World! | [#1-hello-world](#1-hello-world) |
+| 2 | Variables and Types | [#2-variables-and-types](#2-variables-and-types) |
+| 3 | Lists | [#3-lists](#3-lists) |
+| 4 | Basic Operators | [#4-basic-operators](#4-basic-operators) |
+| 5 | String Formatting | [#5-string-formatting](#5-string-formatting) |
+| 6 | Basic String Operations | [#6-basic-string-operations](#6-basic-string-operations) |
+| 7 | Conditions | [#7-conditions](#7-conditions) |
+| 8 | Loops | [#8-loops](#8-loops) |
+| 9 | Functions | [#9-functions](#9-functions) |
+| 10 | Classes and Objects | [#10-classes-and-objects](#10-classes-and-objects) |
+| 11 | Dictionaries | [#11-dictionaries](#11-dictionaries) |
+| 12 | Modules and Packages | [#12-modules-and-packages](#12-modules-and-packages) |
+| 13 | Input and Output | [#13-input-and-output](#13-input-and-output) |
+| 14 | Generators | [#14-generators](#14-generators) |
+| 15 | List Comprehensions | [#15-list-comprehensions](#15-list-comprehensions) |
+| 16 | Lambda functions | [#16-lambda-functions](#16-lambda-functions) |
+| 17 | Multiple Function Arguments | [#17-multiple-function-arguments](#17-multiple-function-arguments) |
+| 18 | Regular Expressions | [#18-regular-expressions](#18-regular-expressions) |
+| 19 | Exception Handling | [#19-exception-handling](#19-exception-handling) |
+| 20 | Sets | [#20-sets](#20-sets) |
+| 21 | Serialization | [#21-serialization](#21-serialization) |
+| 22 | Partial functions | [#22-partial-functions](#22-partial-functions) |
+| 23 | Code Introspection | [#23-code-introspection](#23-code-introspection) |
+| 24 | Closures | [#24-closures](#24-closures) |
+| 25 | Decorators | [#25-decorators](#25-decorators) |
+| 26 | Map, Filter, Reduce | [#26-map-filter-reduce](#26-map-filter-reduce) |
+| 27 | Parsing CSV Files | [#27-parsing-csv-files](#27-parsing-csv-files) |
+| 28 | General Catches, Tips, Hints, and Common Findings | [#28-general-catches-tips-hints-and-common-findings](#28-general-catches-tips-hints-and-common-findings) |
+
 **Index:** [1. Hello, World!](#1-hello-world) | [2. Variables and Types](#2-variables-and-types) | [3. Lists](#3-lists) | [4. Basic Operators](#4-basic-operators) | [5. String Formatting](#5-string-formatting) | [6. Basic String Operations](#6-basic-string-operations) | [7. Conditions](#7-conditions) | [8. Loops](#8-loops) | [9. Functions](#9-functions) | [10. Classes and Objects](#10-classes-and-objects) | [11. Dictionaries](#11-dictionaries) | [12. Modules and Packages](#12-modules-and-packages) | [13. Input and Output](#13-input-and-output) | [14. Generators](#14-generators) | [15. List Comprehensions](#15-list-comprehensions) | [16. Lambda functions](#16-lambda-functions) | [17. Multiple Function Arguments](#17-multiple-function-arguments) | [18. Regular Expressions](#18-regular-expressions) | [19. Exception Handling](#19-exception-handling) | [20. Sets](#20-sets) | [21. Serialization](#21-serialization) | [22. Partial functions](#22-partial-functions) | [23. Code Introspection](#23-code-introspection) | [24. Closures](#24-closures) | [25. Decorators](#25-decorators) | [26. Map, Filter, Reduce](#26-map-filter-reduce) | [27. Parsing CSV Files](#27-parsing-csv-files) | [28. General Catches, Tips, Hints, and Common Findings](#28-general-catches-tips-hints-and-common-findings)
 ## 1. Hello, World!
 **URL:** https://www.learnpython.org/en/Hello%2C_World%21
