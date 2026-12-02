@@ -205,18 +205,18 @@ $MenuItems = [ordered]@{
     "4"  = @{ Action = "ui";               Category = "Main";        Desc = "Start Streamlit UI (streamlit on :8501)" }
     "5"  = @{ Action = "api";              Category = "Main";        Desc = "Start FastAPI Backend (uvicorn on :8000)" }
     "6"  = @{ Action = "mcp-ui";           Category = "Main";        Desc = "Start FastMCP Inspector / Evaluate UI (Local Testing)" }
-    "7"  = @{ Action = "ports";            Category = "Main";        Desc = "Find and Display Active Labeled 4-Digit Ports" }
-    "8"  = @{ Action = "status";           Category = "Main";        Desc = "Workspace Status, Ports, Git & Container Overview" }
-    "9"  = @{ Action = "skillguard-scan";  Category = "Main";        Desc = "Scan Discovered Global & Project Skills" }
-    "10" = @{ Action = "skillguard-check"; Category = "Main";        Desc = "Check Skill Conflicts & Predict Problems" }
-    "11" = @{ Action = "skillguard-ui";    Category = "Main";        Desc = "Launch SkillGuard Web Dashboard (:8765)" }
+    "7"  = @{ Action = "mcp";              Category = "Main";        Desc = "Start FastMCP Gateway (python -m app.mcp)" }
+    "8"  = @{ Action = "ports";            Category = "Main";        Desc = "Find and Display Active Labeled 4-Digit Ports" }
+    "9"  = @{ Action = "status";           Category = "Main";        Desc = "Workspace Status, Ports, Git & Container Overview" }
+    "10" = @{ Action = "skillguard-scan";  Category = "Main";        Desc = "Scan Discovered Global & Project Skills" }
+    "11" = @{ Action = "skillguard-check"; Category = "Main";        Desc = "Check Skill Conflicts & Predict Problems" }
+    "12" = @{ Action = "skillguard-ui";    Category = "Main";        Desc = "Launch SkillGuard Web Dashboard (:8765)" }
 
-    "12" = @{ Action = "open-urls";        Category = "Maintenance"; Desc = "Open Active Web Dashboards in Browser" }
-    "13" = @{ Action = "healthz";          Category = "Maintenance"; Desc = "Run Automated Health Check on Running Services" }
-    "14" = @{ Action = "mcp";              Category = "Maintenance"; Desc = "Start FastMCP Gateway (python -m app.mcp)" }
+    "13" = @{ Action = "open-urls";        Category = "Maintenance"; Desc = "Open Active Web Dashboards in Browser" }
+    "14" = @{ Action = "healthz";          Category = "Maintenance"; Desc = "Run Automated Health Check on Running Services" }
     "15" = @{ Action = "test";             Category = "Maintenance"; Desc = "Run Pytest Suite (130 offline tests)" }
     "16" = @{ Action = "ingest";           Category = "Maintenance"; Desc = "Run Document Ingestion Pipeline" }
-    "17" = @{ Action = "stop-ports";       Category = "Maintenance"; Desc = "Shut Down Active Processes from Option 7" }
+    "17" = @{ Action = "stop-ports";       Category = "Maintenance"; Desc = "Shut Down Active Processes from Option 8" }
     "18" = @{ Action = "activate";         Category = "Maintenance"; Desc = "Show Python venv Activation Command" }
     "19" = @{ Action = "clean";            Category = "Maintenance"; Desc = "Safely Prune node_modules & pycache to clean c:\src and d:\src" }
     "20" = @{ Action = "credits";          Category = "Maintenance"; Desc = "Check API Credit Balances for OpenAI, Gemini & OpenRouter" }
@@ -523,7 +523,7 @@ function Invoke-WorkspaceAction {
         Show-Header "Starting FastMCP Gateway" "Green"
         $workDir = "$WorkspaceRoot\enterprise-rag-pgvector-rbac"
         $extra = $ExtraArgs -join " "
-        Start-Process powershell -WorkingDirectory $workDir -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", "& '$PythonCmd' -m watchfiles `"$PythonCmd -m app.mcp $extra`" app/mcp"
+        Start-Process powershell -WorkingDirectory $workDir -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", "& '$PythonCmd' -m watchfiles '$PythonCmd -m app.mcp $extra' app/mcp"
         Write-Host "[OK] FastMCP Gateway launched in background window." -ForegroundColor Green
     }
 
