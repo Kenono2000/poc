@@ -44,6 +44,18 @@ param(
     [string[]]$ExtraArgs
 )
 
+# Self-relaunch on file change: if run.ps1 was modified after this session started,
+# start a fresh copy and exit so you always run the latest version.
+$scriptFile = $PSCommandPath
+if (-not $scriptFile) { $scriptFile = Join-Path $PSScriptRoot "run.ps1" }
+if (-not $global:DSH_RunPs1_StartTime) { $global:DSH_RunPs1_StartTime = [DateTime]::Now }
+$lastWrite = (Get-Item $scriptFile).LastWriteTime
+if ($lastWrite -gt $global:DSH_RunPs1_StartTime) {
+    Write-Host "run.ps1 was updated. Relaunching with latest version..." -ForegroundColor Yellow
+    Start-Process powershell -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-File", $scriptFile -WorkingDirectory $PSScriptRoot
+    exit
+}
+
 # Workspace resolution (run.ps1 is located in <WorkspaceRoot>\poc)
 $ScriptDir = $PSScriptRoot
 if (-not $ScriptDir) { $ScriptDir = Get-Location }
@@ -204,7 +216,7 @@ $MenuItems = [ordered]@{
     "2"  = @{ Action = "stop-all";         Category = "Main";        Desc = "Stop Background Jobs & Shut Down Active Ports" }
     "3"  = @{ Action = "studio";           Category = "Main";        Desc = "Start Vite Dev Server (:5173)" }
     "4"  = @{ Action = "ui";               Category = "Main";        Desc = "Start Streamlit UI (streamlit on :8501)" }
-    "5"  = @{ Action = "api";              Category = "Main";        Desc = "Start FastAPI Backend (uvicorn on :8000)" }
+    "5"  = @{ Action = "api";              Category = "Main";        Desc = "Start FastAPI Backend (uvicorn on :8001)" }
     "6"  = @{ Action = "mcp-ui";           Category = "Main";        Desc = "Start FastMCP Inspector / Evaluate UI (Local Testing)" }
     "7"  = @{ Action = "mcp";              Category = "Main";        Desc = "Start FastMCP Gateway (python -m app.mcp --transport http --host 127.0.0.1 --port 8000)" }
     "8"  = @{ Action = "ports";            Category = "Main";        Desc = "Find and Display Active Labeled 4-Digit Ports" }
@@ -297,6 +309,7 @@ function Show-Help {
 }
 
 function Start-MenuLoop {
+    $lastAction = $null
     while ($true) {
         Show-InteractiveMenu
         try {
@@ -322,6 +335,7 @@ function Start-MenuLoop {
         }
 
         Invoke-WorkspaceAction -TargetAction $chosenAction -Arguments @()
+        $lastAction = $chosenAction
 
         Write-Host ""
         try {
@@ -335,13 +349,18 @@ function Start-MenuLoop {
             Write-Host "`nExiting Workspace Orchestrator. Goodbye!" -ForegroundColor Cyan
             break
         }
-        # A direct command/option typed at the resume prompt is treated as the next
-        # selection instead of being discarded, so it does not have to be entered twice.
+        # A direct command/option typed at the resume prompt runs immediately.
+        # Guard against accidentally re-running the same action that just completed.
         if ($MenuItems.Contains($resume)) {
             $chosenAction = $MenuItems[$resume].Action
         } else {
             $chosenAction = $resume
         }
+        if ($chosenAction -eq $lastAction) {
+            Write-Host "Skipping repeat of '$chosenAction' (just ran). Press [Enter] for menu." -ForegroundColor DarkGray
+            continue
+        }
+        $lastAction = $chosenAction
         Invoke-WorkspaceAction -TargetAction $chosenAction -Arguments @()
     }
 }
@@ -657,27 +676,58 @@ function Invoke-WorkspaceAction {
     { $_ -in "stop-all", "kill-all", "shutdown-all" } {
         Show-Header "Stopping All Workspace Services & Releasing Ports" "Yellow"
 
-        # 1. Terminate PowerShell background jobs
-        $jobNames = @("RAG-API", "RAG-WebApp", "MCP-UI", "Abyssium")
-        $stoppedJobs = 0
-        foreach ($jName in $jobNames) {
-            $existingJob = Get-Job -Name $jName -ErrorAction SilentlyContinue
-            if ($existingJob) {
-                Write-Host "Stopping PowerShell job '$jName'..." -ForegroundColor Cyan
-                Stop-Job -Name $jName -ErrorAction SilentlyContinue | Out-Null
-                Remove-Job -Name $jName -Force -ErrorAction SilentlyContinue | Out-Null
-                $stoppedJobs++
+        # 1. Stop all workspace services via stop-ports
+        #    (services are launched with Start-Process, not registered as named PowerShell jobs,
+        #     so port-based shutdown is the reliable path)
+        Write-Host "Shutting down all active workspace service ports..." -ForegroundColor Cyan
+        Invoke-WorkspaceAction -TargetAction "stop-ports" -Arguments @()
+
+        # 2. Sweep orphaned service parent processes (e.g. powershell.exe parents of killed
+        #    python/uvicorn/streamlit children that no longer hold a listening port)
+        Write-Host "`nSweeping orphaned service processes..." -ForegroundColor Cyan
+        $servicePatterns = @("app\.mcp", "uvicorn", "streamlit", "npm run dev")
+        $orphaned = @()
+        try {
+            $procs = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+                $cmd = $_.CommandLine
+                if (-not $cmd) { $false }
+                else {
+                    $isService = $servicePatterns | Where-Object { $cmd -match $_ }
+                    $isPowerShellOrPython = $_.Name -in @("powershell.exe", "python.exe")
+                    $isPowerShellOrPython -and ($isService.Count -gt 0)
+                }
             }
-        }
-        if ($stoppedJobs -gt 0) {
-            Write-Host "[OK] Stopped $stoppedJobs background PowerShell job(s)." -ForegroundColor Green
-        } else {
-            Write-Host "No active PowerShell background jobs found." -ForegroundColor DarkGray
+            foreach ($p in $procs) {
+                $orphaned += [PSCustomObject]@{ Pid = $p.ProcessId; Name = $p.Name; Cmd = $p.CommandLine }
+            }
+        } catch {
+            # Ignore CIM errors
         }
 
-        # 2. Shut down remaining active ports via stop-ports
-        Write-Host "`nReleasing active listening ports..." -ForegroundColor Cyan
-        Invoke-WorkspaceAction -TargetAction "stop-ports" -Arguments @()
+        $swept = 0
+        foreach ($o in $orphaned) {
+            try {
+                Write-Host "  * Terminating orphaned $($o.Name) (PID $($o.Pid)) ..." -ForegroundColor Yellow
+                cmd /c "taskkill /F /T /PID $($o.Pid)" 2>$null | Out-Null
+                $rem = Get-Process -Id $o.Pid -ErrorAction SilentlyContinue
+                if ($null -eq $rem) {
+                    Write-Host "    [SUCCESS] terminated." -ForegroundColor Green
+                    $swept++
+                } else {
+                    Stop-Process -Id $o.Pid -Force -ErrorAction SilentlyContinue
+                    Write-Host "    [SUCCESS] terminated." -ForegroundColor Green
+                    $swept++
+                }
+            } catch {
+                Write-Host "    [WARNING] Failed to terminate PID $($o.Pid)" -ForegroundColor Red
+            }
+        }
+
+        if ($swept -gt 0) {
+            Write-Host "[OK] Swept $swept orphaned service process(es)." -ForegroundColor Green
+        } else {
+            Write-Host "No orphaned service processes found." -ForegroundColor DarkGray
+        }
     }
 
     # -------------------------------------------------------------
@@ -913,7 +963,7 @@ function Invoke-WorkspaceAction {
                         $cimProc = Get-CimInstance Win32_Process -Filter "ProcessId = $procId" -ErrorAction SilentlyContinue
                         if ($cimProc -and $cimProc.ParentProcessId) {
                             $parentProc = Get-CimInstance Win32_Process -Filter "ProcessId = $($cimProc.ParentProcessId)" -ErrorAction SilentlyContinue
-                            if ($parentProc -and $parentProc.CommandLine -match 'uvicorn|watchfiles|fastmcp|streamlit') {
+                            if ($parentProc -and $parentProc.CommandLine -and $parentProc.CommandLine -match 'uvicorn|watchfiles|fastmcp|streamlit') {
                                 $targetPid = $parentProc.ProcessId
                             }
                         }
@@ -957,7 +1007,7 @@ function Invoke-WorkspaceAction {
     }
 
     # -------------------------------------------------------------
-    # Find All Active Listening Ports (Option 17)
+    # Find All Active Listening Ports (Option 8)
     # -------------------------------------------------------------
     { $_ -in "ports", "active-ports", "list-ports", "show-ports", "find-ports" } {
         Show-Header "Active Listening Ports & Bound Processes" "Cyan"
