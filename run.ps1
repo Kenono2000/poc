@@ -12,7 +12,7 @@
 .EXAMPLE
     .\poc\run.ps1                 # Interactive menu mode (enter option number)
     .\poc\run.ps1 status          # Overview of git, venv, docker, and active ports
-    .\poc\run.ps1 api             # Run FastAPI backend (:8000)
+    .\poc\run.ps1 api             # Run FastAPI backend (:8001)
     .\poc\run.ps1 ui              # Run Streamlit UI (:8501)
     .\poc\run.ps1 mcp             # Run FastMCP Gateway
     .\poc\run.ps1 mcp-ui          # Run FastMCP Inspector / Evaluate UI (Local Testing)
@@ -83,7 +83,8 @@ $GlobalKnownServices = @{
     6274  = "Dev Service"
     6379  = "Redis Server"
     6790  = "Convex Backend Service"
-    8000  = "FastAPI Gateway (enterprise-rag)"
+    8000  = "FastMCP Gateway (enterprise-rag)"
+    8001  = "FastAPI Gateway (enterprise-rag)"
     8080  = "HTTP Alternative / Proxy"
     8501  = "Streamlit UI (enterprise-rag)"
     8765  = "SkillGuard Web Dashboard (poc)"
@@ -205,7 +206,7 @@ $MenuItems = [ordered]@{
     "4"  = @{ Action = "ui";               Category = "Main";        Desc = "Start Streamlit UI (streamlit on :8501)" }
     "5"  = @{ Action = "api";              Category = "Main";        Desc = "Start FastAPI Backend (uvicorn on :8000)" }
     "6"  = @{ Action = "mcp-ui";           Category = "Main";        Desc = "Start FastMCP Inspector / Evaluate UI (Local Testing)" }
-    "7"  = @{ Action = "mcp";              Category = "Main";        Desc = "Start FastMCP Gateway (python -m app.mcp)" }
+    "7"  = @{ Action = "mcp";              Category = "Main";        Desc = "Start FastMCP Gateway (python -m app.mcp --transport http --host 127.0.0.1 --port 8000)" }
     "8"  = @{ Action = "ports";            Category = "Main";        Desc = "Find and Display Active Labeled 4-Digit Ports" }
     "9"  = @{ Action = "status";           Category = "Main";        Desc = "Workspace Status, Ports, Git & Container Overview" }
     "10" = @{ Action = "skillguard-scan";  Category = "Main";        Desc = "Scan Discovered Global & Project Skills" }
@@ -270,9 +271,9 @@ function Show-Help {
     Write-Host "  healthz, health    Run automated HTTP health checks across running web services"
 
     Write-Host "`nEnterprise RAG Stack (enterprise-rag-pgvector-rbac):" -ForegroundColor Green
-    Write-Host "  api, rag-api       Start FastAPI backend (uvicorn app.main:app on :8000)"
+    Write-Host "  api, rag-api       Start FastAPI backend (uvicorn app.main:app on :8001)"
     Write-Host "  ui, streamlit      Start Streamlit UI (streamlit run streamlit_app.py on :8501)"
-    Write-Host "  mcp, rag-mcp       Start FastMCP Gateway (python -m app.mcp)"
+    Write-Host "  mcp, rag-mcp       Start FastMCP Gateway (python -m app.mcp --transport http --host 127.0.0.1 --port 8000)"
     Write-Host "  mcp-ui, inspector  Start FastMCP Inspector / Evaluate UI (local web testing)"
     Write-Host "  mcp-eval-ui        Start FastMCP Evaluate UI (alias for mcp-ui)"
     Write-Host "  test, rag-test     Run pytest test suite (accepts pytest args, e.g. -k rbac)"
@@ -457,8 +458,8 @@ function Invoke-WorkspaceAction {
             }
         }
         $ServiceMap = [ordered]@{
-            8000  = "FastAPI Gateway (enterprise-rag)"
-            8001  = "MCP Gateway HTTP/SSE (enterprise-rag)"
+            8000  = "FastMCP Gateway (enterprise-rag)"
+            8001  = "FastAPI Gateway (enterprise-rag)"
             8501  = "Streamlit UI (enterprise-rag)"
             8765  = "SkillGuard Web Dashboard (poc)"
             6274  = "MCP Inspector UI (enterprise-rag)"
@@ -513,12 +514,12 @@ function Invoke-WorkspaceAction {
     # Enterprise RAG Stack
     # -------------------------------------------------------------
     { $_ -in "rag-api", "api" } {
-        Show-Header "Starting FastAPI Gateway (Port 8000)" "Green"
-        Write-Host "Docs: http://localhost:8000/docs" -ForegroundColor Cyan
-        Write-Host "Health: http://localhost:8000/healthz | http://localhost:8000/readyz`n" -ForegroundColor DarkGray
+        Show-Header "Starting FastAPI Gateway (Port 8001)" "Green"
+        Write-Host "Docs: http://localhost:8001/docs" -ForegroundColor Cyan
+        Write-Host "Health: http://localhost:8001/healthz | http://localhost:8001/readyz`n" -ForegroundColor DarkGray
         $workDir = "$WorkspaceRoot\enterprise-rag-pgvector-rbac"
         $extra = ($ExtraArgs | ForEach-Object { "'$_'" }) -join " "
-        Start-Process powershell -WorkingDirectory $workDir -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", "& '$PythonCmd' -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload $extra"
+        Start-Process powershell -WorkingDirectory $workDir -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", "& '$PythonCmd' -m uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload $extra"
         Write-Host "[OK] FastAPI Gateway launched in background window." -ForegroundColor Green
     }
 
@@ -532,10 +533,10 @@ function Invoke-WorkspaceAction {
     }
 
     { $_ -in "rag-mcp", "mcp" } {
-        Show-Header "Starting FastMCP Gateway" "Green"
+        Show-Header "Starting FastMCP Gateway (HTTP :8000)" "Green"
         $workDir = "$WorkspaceRoot\enterprise-rag-pgvector-rbac"
-        $extra = $ExtraArgs -join " "
-        Start-Process powershell -WorkingDirectory $workDir -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", "& '$PythonCmd' -m watchfiles '$PythonCmd -m app.mcp $extra' app/mcp"
+        $extra = ($ExtraArgs | ForEach-Object { "'$_'" }) -join " "
+        Start-Process powershell -WorkingDirectory $workDir -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", "& '$PythonCmd' -m app.mcp --transport http --host 127.0.0.1 --port 8000 $extra"
         Write-Host "[OK] FastMCP Gateway launched in background window." -ForegroundColor Green
     }
 
@@ -545,13 +546,13 @@ function Invoke-WorkspaceAction {
         Write-Host "Server Target: SDLC-Harness-Gateway (app/mcp/gateway.py:mcp)`n" -ForegroundColor DarkGray
         $workDir = "$WorkspaceRoot\enterprise-rag-pgvector-rbac"
         $extra = ($ExtraArgs | ForEach-Object { "'$_'" }) -join " "
-        if (Test-Path $VenvFastMcp) {
-            $mcpCmd = "`$env:MCP_AUTO_OPEN_ENABLED = 'false'; & '$VenvFastMcp' dev inspector app/mcp/gateway.py:mcp $extra"
-        } elseif (Test-Path $VenvMcp) {
-            $mcpCmd = "`$env:MCP_AUTO_OPEN_ENABLED = 'false'; & '$VenvMcp' dev app/mcp/gateway.py:mcp $extra"
-        } else {
-            $mcpCmd = "`$env:MCP_AUTO_OPEN_ENABLED = 'false'; npx -y @modelcontextprotocol/inspector '$PythonCmd' -m app.mcp $extra"
+        $mcpPortListening = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue
+        if (-not $mcpPortListening) {
+            Start-Process powershell -WorkingDirectory $workDir -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", "& '$PythonCmd' -m app.mcp --transport http --host 127.0.0.1 --port 8000"
+            Write-Host "[OK] FastMCP Gateway (HTTP :8000) launched in background window." -ForegroundColor Green
+            Start-Sleep -Seconds 2
         }
+        $mcpCmd = "`$env:MCP_AUTO_OPEN_ENABLED = 'false'; npx -y @modelcontextprotocol/inspector http://127.0.0.1:8000/mcp $extra"
         Start-Process powershell -WorkingDirectory $workDir -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", $mcpCmd
         Write-Host "[OK] FastMCP Inspector & Evaluate UI launched in background window." -ForegroundColor Green
     }
@@ -643,7 +644,7 @@ function Invoke-WorkspaceAction {
         Invoke-WorkspaceAction -TargetAction "studio" -Arguments @()
 
         Write-Host "All four services launched in separate console windows." -ForegroundColor Green
-        Write-Host "  API:        http://localhost:8000" -ForegroundColor Cyan
+        Write-Host "  API:        http://localhost:8001" -ForegroundColor Cyan
         Write-Host "  Web App:    http://localhost:8501" -ForegroundColor Cyan
         Write-Host "  MCP UI:     FastMCP Inspector" -ForegroundColor Cyan
         Write-Host "  Studio:     http://localhost:5173" -ForegroundColor Cyan
@@ -689,7 +690,7 @@ function Invoke-WorkspaceAction {
         $UrlMap = [ordered]@{
             5173  = @{ Name = "Abyssium Studio (Vite)";          Url = "http://localhost:5173" }
             8501  = @{ Name = "Streamlit Zero-Trust UI";         Url = "http://localhost:8501" }
-            8000  = @{ Name = "FastAPI Swagger API Docs";        Url = "http://localhost:8000/docs" }
+            8001  = @{ Name = "FastAPI Swagger API Docs";        Url = "http://localhost:8001/docs" }
             6274  = @{ Name = "FastMCP Inspector / Eval UI";     Url = "http://localhost:6274" }
             16686 = @{ Name = "Jaeger Distributed Tracing UI";   Url = "http://localhost:16686" }
             3210  = @{ Name = "LobeChat / AI Web UI";            Url = "http://localhost:3210" }
@@ -723,9 +724,9 @@ function Invoke-WorkspaceAction {
         Write-Host "Probing core endpoints and services...`n" -ForegroundColor DarkGray
 
         $Endpoints = @(
-            @{ Name = "FastAPI Healthz";        Url = "http://localhost:8000/healthz"; Expected = 200 }
-            @{ Name = "FastAPI Readyz";         Url = "http://localhost:8000/readyz";  Expected = 200 }
-            @{ Name = "FastAPI OpenAPI Schema"; Url = "http://localhost:8000/docs";    Expected = 200 }
+            @{ Name = "FastAPI Healthz";        Url = "http://localhost:8001/healthz"; Expected = 200 }
+            @{ Name = "FastAPI Readyz";         Url = "http://localhost:8001/readyz";  Expected = 200 }
+            @{ Name = "FastAPI OpenAPI Schema"; Url = "http://localhost:8001/docs";    Expected = 200 }
             @{ Name = "Streamlit UI";           Url = "http://localhost:8501";        Expected = 200 }
             @{ Name = "Abyssium Studio (Vite)"; Url = "http://localhost:5173";        Expected = 200 }
         )
