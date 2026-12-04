@@ -405,7 +405,7 @@ function Invoke-WorkspaceAction {
 
         # 1. Projects & Git Status
         Write-Host "`n[Projects & Repositories]" -ForegroundColor Yellow
-        $Projects = @("enterprise-rag-pgvector-rbac", "abyssium-studio", "suntiq-product", "poc")
+        $Projects = @("enterprise-rag-pgvector-rbac", "abyssium-studio", "suntiq-product", "poc", "quality-gate")
         foreach ($proj in $Projects) {
             $projPath = Join-Path $WorkspaceRoot $proj
             if (Test-Path $projPath) {
