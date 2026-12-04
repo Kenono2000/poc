@@ -338,7 +338,10 @@ function Start-MenuLoop {
         Invoke-WorkspaceAction -TargetAction $chosenAction -Arguments @()
         $lastAction = $chosenAction
 
-        Write-Host ""
+        # Visual separator so the return-to-menu prompt stays clearly visible
+        # even after a long report (e.g. status, healthz, credits, ports) that
+        # fills the screen. Pressing Enter re-draws the menu (refreshes it).
+        Write-Host "`n------------------------------------------------------------" -ForegroundColor DarkGray
         try {
             $resume = Read-Host "Press [Enter] to return to menu (or 'q' to quit)"
         } catch {
