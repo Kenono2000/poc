@@ -311,6 +311,7 @@ function Show-Help {
 function Start-MenuLoop {
     $lastAction = $null
     while ($true) {
+        Clear-Host
         Show-InteractiveMenu
         try {
             $selection = Read-Host "Enter option number [0-$($MenuItems.Count), or 'q' to quit]"
