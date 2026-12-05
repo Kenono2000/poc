@@ -659,7 +659,7 @@ function Invoke-WorkspaceAction {
         Write-Host "Docs: http://localhost:8001/docs" -ForegroundColor Cyan
         Write-Host "Health: http://localhost:8001/healthz | http://localhost:8001/readyz`n" -ForegroundColor DarkGray
         $workDir = "$WorkspaceRoot\enterprise-rag-pgvector-rbac"
-        $apiArgs = @()
+        $apiArgs = @("--no-color")
         if ($ExtraArgs) { $apiArgs += $ExtraArgs }
         $argStr = ($apiArgs | ForEach-Object { "'$_'" }) -join " "
         $cmd = "& '$PythonCmd' -m uvicorn app.main:app --host 0.0.0.0 --port 8001 $argStr"
