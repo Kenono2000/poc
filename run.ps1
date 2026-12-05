@@ -848,7 +848,7 @@ function Invoke-WorkspaceAction {
             try {
                 if ($svc.Job -and $svc.Job.State -eq 'Running') {
                     Write-Host "  * Stopping $name ..." -ForegroundColor Yellow
-                    $svc.Job | Stop-Job -Force -ErrorAction SilentlyContinue
+                    $svc.Job | Stop-Job -ErrorAction SilentlyContinue
                     $svc.Status = "Stopped"
                 }
             } catch {
