@@ -138,16 +138,31 @@ $script:DSH_ServiceRegistry = @{}   # key = service name, value = PSCustomObject
 function Register-BackgroundService {
     param(
         [string]$Name,
-        [System.Management.Automation.Job]$Job,
+        [System.Management.Automation.Job]$Job = $null,
+        [System.Diagnostics.Process]$Process = $null,
         [int]$Port = 0
     )
     $script:DSH_ServiceRegistry[$Name] = [PSCustomObject]@{
         Name      = $Name
         Job       = $Job
+        Process   = $Process
         Port      = $Port
         StartTime = [DateTime]::Now
         Status    = "Running"
     }
+}
+
+function Start-ServiceConsole {
+    param(
+        [Parameter(Mandatory = $true)][string]$Title,
+        [Parameter(Mandatory = $true)][string]$WorkingDirectory,
+        [Parameter(Mandatory = $true)][string]$Command
+    )
+    $psExe = if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh' } else { 'powershell' }
+    $safeTitle = $Title -replace "'", "''"
+    $safeDir = $WorkingDirectory -replace "'", "''"
+    $wrappedCmd = "`$Host.UI.RawUI.WindowTitle = '$safeTitle'; Set-Location '$safeDir'; $Command"
+    return Start-Process $psExe -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", $wrappedCmd -WorkingDirectory $WorkingDirectory -PassThru
 }
 
 function Get-BackgroundServiceStatus {
@@ -644,18 +659,16 @@ function Invoke-WorkspaceAction {
         Write-Host "Docs: http://localhost:8001/docs" -ForegroundColor Cyan
         Write-Host "Health: http://localhost:8001/healthz | http://localhost:8001/readyz`n" -ForegroundColor DarkGray
         $workDir = "$WorkspaceRoot\enterprise-rag-pgvector-rbac"
-        $apiArgs = @("--reload")
+        $apiArgs = @()
         if ($ExtraArgs) { $apiArgs += $ExtraArgs }
-        $apiJob = Start-Job -Name "FastAPI-8001" -ScriptBlock {
-            Set-Location $Using:workDir
-            $localArgs = $Using:apiArgs
-            & $Using:PythonCmd -m uvicorn app.main:app --host 0.0.0.0 --port 8001 @localArgs
-        }
-        Register-BackgroundService -Name "FastAPI-8001" -Job $apiJob -Port 8001
+        $argStr = ($apiArgs | ForEach-Object { "'$_'" }) -join " "
+        $cmd = "& '$PythonCmd' -m uvicorn app.main:app --host 0.0.0.0 --port 8001 $argStr"
+        $apiProc = Start-ServiceConsole -Title "FastAPI-8001" -WorkingDirectory $workDir -Command $cmd
+        Register-BackgroundService -Name "FastAPI-8001" -Process $apiProc -Port 8001
         if (Wait-PortListening -Port 8001 -TimeoutSec 15) {
-            Write-Host "[OK] FastAPI Gateway launched and listening on port 8001." -ForegroundColor Green
+            Write-Host "[OK] FastAPI Gateway launched in new console and listening on port 8001." -ForegroundColor Green
         } else {
-            Write-Host "[WARN] FastAPI Gateway job started but port 8001 not yet listening. Check logs." -ForegroundColor Yellow
+            Write-Host "[WARN] FastAPI Gateway console started but port 8001 not yet listening. Check the FastAPI-8001 console window." -ForegroundColor Yellow
         }
     }
 
@@ -665,16 +678,14 @@ function Invoke-WorkspaceAction {
         $workDir = "$WorkspaceRoot\enterprise-rag-pgvector-rbac"
         $uiArgs = @("--server.runOnSave", "true")
         if ($ExtraArgs) { $uiArgs += $ExtraArgs }
-        $uiJob = Start-Job -Name "Streamlit-8501" -ScriptBlock {
-            Set-Location $Using:workDir
-            $localArgs = $Using:uiArgs
-            & $Using:PythonCmd -m streamlit run streamlit_app.py --server.port 8501 --server.headless true @localArgs
-        }
-        Register-BackgroundService -Name "Streamlit-8501" -Job $uiJob -Port 8501
+        $argStr = ($uiArgs | ForEach-Object { "'$_'" }) -join " "
+        $cmd = "& '$PythonCmd' -m streamlit run streamlit_app.py --server.port 8501 --server.headless true $argStr"
+        $uiProc = Start-ServiceConsole -Title "Streamlit-8501" -WorkingDirectory $workDir -Command $cmd
+        Register-BackgroundService -Name "Streamlit-8501" -Process $uiProc -Port 8501
         if (Wait-PortListening -Port 8501 -TimeoutSec 20) {
-            Write-Host "[OK] Streamlit UI launched and listening on port 8501." -ForegroundColor Green
+            Write-Host "[OK] Streamlit UI launched in new console and listening on port 8501." -ForegroundColor Green
         } else {
-            Write-Host "[WARN] Streamlit UI job started but port 8501 not yet listening. Check logs." -ForegroundColor Yellow
+            Write-Host "[WARN] Streamlit UI console started but port 8501 not yet listening. Check the Streamlit-8501 console window." -ForegroundColor Yellow
         }
     }
 
@@ -682,17 +693,13 @@ function Invoke-WorkspaceAction {
         Show-Header "Starting FastMCP Gateway (HTTP :8000)" "Green"
         $workDir = "$WorkspaceRoot\enterprise-rag-pgvector-rbac"
         $extra = ($ExtraArgs | ForEach-Object { "'$_'" }) -join " "
-        $mcpArgs = if ($extra) { $extra } else { $null }
-        $mcpJob = Start-Job -Name "FastMCP-8000" -ScriptBlock {
-            Set-Location $Using:workDir
-            $mcpArgs = $Using:mcpArgs
-            if ($mcpArgs) { & $Using:PythonCmd -m app.mcp --transport http --host 127.0.0.1 --port 8000 $mcpArgs } else { & $Using:PythonCmd -m app.mcp --transport http --host 127.0.0.1 --port 8000 }
-        }
-        Register-BackgroundService -Name "FastMCP-8000" -Job $mcpJob -Port 8000
+        $cmd = if ($extra) { "& '$PythonCmd' -m app.mcp --transport http --host 127.0.0.1 --port 8000 $extra" } else { "& '$PythonCmd' -m app.mcp --transport http --host 127.0.0.1 --port 8000" }
+        $mcpProc = Start-ServiceConsole -Title "FastMCP-8000" -WorkingDirectory $workDir -Command $cmd
+        Register-BackgroundService -Name "FastMCP-8000" -Process $mcpProc -Port 8000
         if (Wait-PortListening -Port 8000 -TimeoutSec 15) {
-            Write-Host "[OK] FastMCP Gateway launched and listening on port 8000." -ForegroundColor Green
+            Write-Host "[OK] FastMCP Gateway launched in new console and listening on port 8000." -ForegroundColor Green
         } else {
-            Write-Host "[WARN] FastMCP Gateway job started but port 8000 not yet listening. Check logs." -ForegroundColor Yellow
+            Write-Host "[WARN] FastMCP Gateway console started but port 8000 not yet listening. Check the FastMCP-8000 console window." -ForegroundColor Yellow
         }
     }
 
@@ -704,30 +711,23 @@ function Invoke-WorkspaceAction {
         $extra = ($ExtraArgs | ForEach-Object { "'$_'" }) -join " "
         $mcpPortListening = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue
         if (-not $mcpPortListening) {
-            $mcpJob = Start-Job -Name "FastMCP-8000" -ScriptBlock {
-                Set-Location $Using:workDir
-                & $Using:PythonCmd -m app.mcp --transport http --host 127.0.0.1 --port 8000
-            }
-            Register-BackgroundService -Name "FastMCP-8000" -Job $mcpJob -Port 8000
-            Write-Host "[OK] FastMCP Gateway (HTTP :8000) launched in background." -ForegroundColor Green
+            $mcpCmd = "& '$PythonCmd' -m app.mcp --transport http --host 127.0.0.1 --port 8000"
+            $mcpProc = Start-ServiceConsole -Title "FastMCP-8000" -WorkingDirectory $workDir -Command $mcpCmd
+            Register-BackgroundService -Name "FastMCP-8000" -Process $mcpProc -Port 8000
+            Write-Host "[OK] FastMCP Gateway (HTTP :8000) launched in new console." -ForegroundColor Green
             Start-Sleep -Seconds 2
         }
-        # Launch inspector via direct command (no Invoke-Expression) to avoid injection
+        # Launch inspector via direct command in a new console
         $inspectorArgs = @("http://127.0.0.1:8000/mcp")
         if ($ExtraArgs) { $inspectorArgs += $ExtraArgs }
-        $mcpInspectorJob = Start-Job -Name "FastMCP-Inspector" -ScriptBlock {
-            Set-Location $Using:workDir
-            $env:MCP_AUTO_OPEN_ENABLED = 'false'
-            $localArgs = $Using:inspectorArgs
-            & npx -y @modelcontextprotocol/inspector@latest @localArgs
-        }
-        Register-BackgroundService -Name "FastMCP-Inspector" -Job $mcpInspectorJob -Port 6274
+        $inspArgStr = ($inspectorArgs | ForEach-Object { "'$_'" }) -join " "
+        $inspCmd = "`$env:MCP_AUTO_OPEN_ENABLED = 'false'; & npx -y @modelcontextprotocol/inspector@latest $inspArgStr"
+        $mcpInspectorProc = Start-ServiceConsole -Title "FastMCP-Inspector" -WorkingDirectory $workDir -Command $inspCmd
+        Register-BackgroundService -Name "FastMCP-Inspector" -Process $mcpInspectorProc -Port 6274
         if (Wait-PortListening -Port 6274 -TimeoutSec 30) {
-            Write-Host "[OK] FastMCP Inspector & Evaluate UI launched and listening on port 6274." -ForegroundColor Green
-            Receive-Job -Job $mcpInspectorJob -Keep
+            Write-Host "[OK] FastMCP Inspector & Evaluate UI launched in new console and listening on port 6274." -ForegroundColor Green
         } else {
-            Write-Host "[WARN] FastMCP Inspector job started but port 6274 not yet listening. Check logs." -ForegroundColor Yellow
-            Receive-Job -Job $mcpInspectorJob -Keep
+            Write-Host "[WARN] FastMCP Inspector console started but port 6274 not yet listening. Check the FastMCP-Inspector console window." -ForegroundColor Yellow
         }
     }
 
@@ -781,15 +781,12 @@ function Invoke-WorkspaceAction {
         Show-Header "Starting Abyssium Studio (Port 5173)" "Magenta"
         Write-Host "URL: http://localhost:5173`n" -ForegroundColor Cyan
         $workDir = "$WorkspaceRoot\abyssium-studio"
-        $studioJob = Start-Job -Name "AbyssiumStudio-5173" -ScriptBlock {
-            Set-Location $Using:workDir
-            npm run dev
-        }
-        Register-BackgroundService -Name "AbyssiumStudio-5173" -Job $studioJob -Port 5173
+        $studioProc = Start-ServiceConsole -Title "AbyssiumStudio-5173" -WorkingDirectory $workDir -Command "npm run dev"
+        Register-BackgroundService -Name "AbyssiumStudio-5173" -Process $studioProc -Port 5173
         if (Wait-PortListening -Port 5173 -TimeoutSec 20) {
-            Write-Host "[OK] Abyssium Studio launched and listening on port 5173." -ForegroundColor Green
+            Write-Host "[OK] Abyssium Studio launched in new console and listening on port 5173." -ForegroundColor Green
         } else {
-            Write-Host "[WARN] Abyssium Studio job started but port 5173 not yet listening. Check logs." -ForegroundColor Yellow
+            Write-Host "[WARN] Abyssium Studio console started but port 5173 not yet listening. Check the AbyssiumStudio-5173 console window." -ForegroundColor Yellow
         }
     }
 
@@ -849,6 +846,10 @@ function Invoke-WorkspaceAction {
                 if ($svc.Job -and $svc.Job.State -eq 'Running') {
                     Write-Host "  * Stopping $name ..." -ForegroundColor Yellow
                     $svc.Job | Stop-Job -ErrorAction SilentlyContinue
+                    $svc.Status = "Stopped"
+                } elseif ($svc.Process -and -not $svc.Process.HasExited) {
+                    Write-Host "  * Stopping $name (PID $($svc.Process.Id)) ..." -ForegroundColor Yellow
+                    Stop-Process -Id $svc.Process.Id -Force -ErrorAction SilentlyContinue
                     $svc.Status = "Stopped"
                 }
             } catch {
@@ -1412,14 +1413,29 @@ function Invoke-WorkspaceAction {
         $sgPython = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
         if (-not (Test-Path $sgPython)) { $sgPython = $PythonCmd }
         $extra = $Arguments
-        Write-Host "Starting SkillGuard Dashboard in background window..." -ForegroundColor Green
+        Write-Host "Starting SkillGuard Dashboard in new console..." -ForegroundColor Green
         Write-Host "URL: http://127.0.0.1:8765`n" -ForegroundColor Cyan
-        $sgJob = Start-Job -Name "SkillGuard-UI-8765" -ScriptBlock {
-            Set-Location $Using:PSScriptRoot
-            $env:PYTHONPATH = "$Using:PSScriptRoot\src"
-            & $Using:sgPython -m skillguard.cli ui $Using:pFlags $Using:extra
+        $allArgs = @($pFlags) + @($extra) | Where-Object { $_ }
+        $argStr = ($allArgs | ForEach-Object { "'$_'" }) -join " "
+        $sgCmd = "`$env:PYTHONPATH = '$PSScriptRoot\src'; & '$sgPython' -m skillguard.cli ui $argStr"
+        $sgProc = Start-ServiceConsole -Title "SkillGuard-UI-8765" -WorkingDirectory $PSScriptRoot -Command $sgCmd
+        Register-BackgroundService -Name "SkillGuard-UI-8765" -Process $sgProc -Port 8765
+    }
+
+    { $_ -in "docker-logs", "compose-logs", "logs" } {
+        Show-Header "Streaming Docker Compose Logs" "Cyan"
+        $workDir = "$WorkspaceRoot\enterprise-rag-pgvector-rbac"
+        if ($ExtraArgs -and $ExtraArgs.Count -gt 0) {
+            $container = $ExtraArgs[0]
+            $cmd = "docker logs -f '$container'"
+            $title = "Docker-Logs-$container"
+        } else {
+            $cmd = "docker compose logs -f"
+            $title = "Docker-Compose-Logs"
         }
-        Register-BackgroundService -Name "SkillGuard-UI-8765" -Job $sgJob -Port 8765
+        $dockerProc = Start-ServiceConsole -Title $title -WorkingDirectory $workDir -Command $cmd
+        Register-BackgroundService -Name $title -Process $dockerProc -Port 0
+        Write-Host "[OK] Opened new console '$title' running: $cmd" -ForegroundColor Green
     }
 
     # -------------------------------------------------------------
