@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Central Workspace Orchestrator for c:\src
 .DESCRIPTION
@@ -35,7 +35,7 @@
     .\poc\run.ps1 healthz         # Run end-to-end automated health checks across services
     .\poc\run.ps1 status          # Overview of git, venv, docker, and active ports
 #>
-[CmdletBinding()]
+[CmdletBinding(SupportsShouldProcess = $true)]
 param(
     [Parameter(Position = 0)]
     [string]$Action = "",
@@ -45,15 +45,28 @@ param(
 )
 
 # Self-relaunch on file change: if run.ps1 was modified after this session started,
-# start a fresh copy and exit so you always run the latest version.
+# start a fresh copy and exit so you always run the latest version. Tracks the last
+# write time acted upon so a relaunch does not loop on an already-relaunched version.
+# Opt-in: set $env:DSH_RunPs1_AutoRelaunch = 'true' to enable. Disabled by default to
+# prevent infinite relaunch loops when editors or build tools re-save the file.
 $scriptFile = $PSCommandPath
 if (-not $scriptFile) { $scriptFile = Join-Path $PSScriptRoot "run.ps1" }
 if (-not $global:DSH_RunPs1_StartTime) { $global:DSH_RunPs1_StartTime = [DateTime]::Now }
-$lastWrite = (Get-Item $scriptFile).LastWriteTime
-if ($lastWrite -gt $global:DSH_RunPs1_StartTime) {
-    Write-Host "run.ps1 was updated. Relaunching with latest version..." -ForegroundColor Yellow
-    Start-Process powershell -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-File", $scriptFile -WorkingDirectory $PSScriptRoot
-    exit
+$relaunchEnabled = [string]::IsNullOrWhiteSpace($env:DSH_RunPs1_AutoRelaunch) -ne $true -and $env:DSH_RunPs1_AutoRelaunch -eq 'true'
+if ($relaunchEnabled -and (Test-Path $scriptFile -PathType Leaf)) {
+    try {
+        $lastWrite = (Get-Item $scriptFile).LastWriteTime
+    } catch {
+        $lastWrite = [DateTime]::MinValue
+    }
+    $lastActedWrite = if ($global:DSH_RunPs1_LastActedWrite) { $global:DSH_RunPs1_LastActedWrite } else { [DateTime]::MinValue }
+    if ($lastWrite -gt $global:DSH_RunPs1_StartTime -and $lastWrite -gt $lastActedWrite) {
+        $global:DSH_RunPs1_LastActedWrite = $lastWrite
+        Write-Host "run.ps1 was updated. Relaunching with latest version..." -ForegroundColor Yellow
+        $psExe = if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh' } else { 'powershell' }
+        Start-Process $psExe -WindowStyle Hidden -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-File", $scriptFile -WorkingDirectory $PSScriptRoot
+        exit
+    }
 }
 
 # Workspace resolution (run.ps1 is located in <WorkspaceRoot>\poc)
@@ -76,10 +89,18 @@ if (-not (Test-Path $VenvPython)) {
     $LocalVenvPython = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
     if (Test-Path $LocalVenvPython) { $VenvPython = $LocalVenvPython }
 }
+# Verify the venv python is executable; fall back to system python if not.
+if (Test-Path $VenvPython) {
+    $pyCheck = & $VenvPython --version 2>$null
+    if (-not $pyCheck) {
+        Write-Host "[WARN] Venv python at $VenvPython is not executable; falling back to system python." -ForegroundColor Yellow
+        $VenvPython = ""
+    }
+}
 $VenvFastMcp = Join-Path $WorkspaceRoot ".venv\Scripts\fastmcp.exe"
 $VenvMcp = Join-Path $WorkspaceRoot ".venv\Scripts\mcp.exe"
 $VenvActivate = Join-Path $WorkspaceRoot ".venv\Scripts\Activate.ps1"
-$PythonCmd = if (Test-Path $VenvPython) { $VenvPython } else { "python" }
+$PythonCmd = if ($VenvPython -and (Test-Path $VenvPython)) { $VenvPython } else { "python" }
 
 # Recognized services dictionary with descriptive labels
 $GlobalKnownServices = @{
@@ -92,7 +113,7 @@ $GlobalKnownServices = @{
     5173  = "Abyssium Studio (Vite)"
     5190  = "Suntiq Web Admin (Vite)"
     5432  = "PostgreSQL (pgvector)"
-    6274  = "Dev Service"
+    6274  = "FastMCP Inspector"
     6379  = "Redis Server"
     6790  = "Convex Backend Service"
     8000  = "FastMCP Gateway (enterprise-rag)"
@@ -107,6 +128,65 @@ $GlobalKnownServices = @{
 
 # Processes to always skip from active inspection/shutdown
 $GlobalSkipProcesses = @("system", "onedrive", "antigravity", "com.docker.backend", "wslrelay", "vpnkit", "docker", "dockerd", "docker-proxy")
+
+# -----------------------------------------------------------------
+# Background service registry: tracks jobs launched by this orchestrator
+# so they can be queried, waited on, and stopped reliably.
+# -----------------------------------------------------------------
+$script:DSH_ServiceRegistry = @{}   # key = service name, value = PSCustomObject with Job, Port, Name, StartTime
+
+function Register-BackgroundService {
+    param(
+        [string]$Name,
+        [System.Management.Automation.Job]$Job,
+        [int]$Port = 0
+    )
+    $script:DSH_ServiceRegistry[$Name] = [PSCustomObject]@{
+        Name      = $Name
+        Job       = $Job
+        Port      = $Port
+        StartTime = [DateTime]::Now
+        Status    = "Running"
+    }
+}
+
+function Get-BackgroundServiceStatus {
+    param([string]$Name)
+    if (-not $script:DSH_ServiceRegistry.ContainsKey($Name)) { return $null }
+    $svc = $script:DSH_ServiceRegistry[$Name]
+    if ($svc.Job -and $svc.Job.State -ne 'Running') {
+        $svc.Status = $svc.Job.State.ToString()
+    }
+    return $svc
+}
+
+function Wait-PortListening {
+    param(
+        [int]$Port,
+        [int]$TimeoutSec = 15,
+        [string]$Hostname = '127.0.0.1'
+    )
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    while ($sw.Elapsed.TotalSeconds -lt $TimeoutSec) {
+        try {
+            $conn = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
+            if ($conn) { return $true }
+        } catch {}
+        try {
+            if ((Test-NetConnection -ComputerName $Hostname -Port $Port -WarningAction SilentlyContinue -InformationLevel Quiet).TcpTestSucceeded) { return $true }
+        } catch {}
+        Start-Sleep -Milliseconds 500
+    }
+    return $false
+}
+
+function Mask-Secret {
+    param([string]$Secret)
+    if ([string]::IsNullOrEmpty($Secret)) { return '' }
+    if ($Secret.Length -le 4) { return '*' * $Secret.Length }
+    $visible = 2
+    return ('*' * ($Secret.Length - $visible)) + $Secret.Substring($Secret.Length - $visible)
+}
 
 function Get-ActiveLabeled4DigitPorts {
     $portMap = @{}
@@ -180,16 +260,22 @@ function Get-ActiveLabeled4DigitPorts {
 
         $pidList = @($info.PIDs)
         $procNames = @()
+        $allResolved = $true
         foreach ($procId in $pidList) {
             try {
                 $proc = Get-Process -Id $procId -ErrorAction SilentlyContinue
                 if ($proc -and $proc.Name) {
                     if ($procNames -notcontains $proc.Name) { $procNames += $proc.Name }
+                } else {
+                    $allResolved = $false
                 }
             } catch {
+                $allResolved = $false
                 # Ignore
             }
         }
+        # If there are PIDs but none could be resolved, still include the port (mark Unknown)
+        # rather than dropping it inconsistently.
 
         $shouldSkip = $false
         if ($procNames.Count -gt 0) {
@@ -197,7 +283,9 @@ function Get-ActiveLabeled4DigitPorts {
                 $name = $_.ToLower()
                 $GlobalSkipProcesses | Where-Object { $name -like "*$_*" }
             })
-            if ($matchedSkips.Count -eq $procNames.Count) {
+            # Only skip when every resolved process name matches a skip pattern AND we resolved
+            # all PIDs. Unresolvable PIDs are kept so we don't hide a listener we can't identify.
+            if ($matchedSkips.Count -eq $procNames.Count -and $allResolved) {
                 $shouldSkip = $true
             }
         }
@@ -273,7 +361,7 @@ function Show-Help {
     Write-Host "       .\poc\run.ps1 (without arguments launches interactive numbered menu)`n" -ForegroundColor DarkGray
 
     Write-Host "Quick Start:" -ForegroundColor Green
-    Write-Host "  start-all, all     Auto-start FastAPI API, Streamlit Web App, FastMCP Inspector UI & Abyssium Studio (background jobs)"
+    Write-Host "  start-all, all     Auto-start FastAPI API, FastMCP Gateway, Streamlit Web App, FastMCP Inspector UI & Abyssium Studio (background jobs)"
     Write-Host "  stop-all, kill-all Stop all background jobs and shut down active labeled workspace ports"
     Write-Host "  open-urls, urls    Open all active workspace dashboards in default web browser"
 
@@ -310,9 +398,10 @@ function Show-Help {
 
 function Start-MenuLoop {
     $lastAction = $null
+    $first = $true
     while ($true) {
-        Clear-Host
-        Show-InteractiveMenu
+        if ($first) { Show-InteractiveMenu }
+        $first = $false
         try {
             $selection = Read-Host "Enter option number [0-$($MenuItems.Count), or 'q' to quit]"
         } catch {
@@ -340,10 +429,10 @@ function Start-MenuLoop {
 
         # Visual separator so the return-to-menu prompt stays clearly visible
         # even after a long report (e.g. status, healthz, credits, ports) that
-        # fills the screen. Pressing Enter re-draws the menu (refreshes it).
+        # fills the screen. Pressing Enter re-displays the prompt.
         Write-Host "`n------------------------------------------------------------" -ForegroundColor DarkGray
         try {
-            $resume = Read-Host "Press [Enter] to return to menu (or 'q' to quit)"
+            $resume = Read-Host "Press [Enter] to continue (or 'q' to quit)"
         } catch {
             break
         }
@@ -361,7 +450,7 @@ function Start-MenuLoop {
             $chosenAction = $resume
         }
         if ($chosenAction -eq $lastAction) {
-            Write-Host "Skipping repeat of '$chosenAction' (just ran). Press [Enter] for menu." -ForegroundColor DarkGray
+            Write-Host "Skipping repeat of '$chosenAction' (just ran). Press [Enter] to continue." -ForegroundColor DarkGray
             continue
         }
         $lastAction = $chosenAction
@@ -530,6 +619,20 @@ function Invoke-WorkspaceAction {
         } catch {
             Write-Host "  * Docker daemon not responding or unavailable." -ForegroundColor DarkGray
         }
+
+        # 5. Background services tracked by this orchestrator
+        Write-Host "`n[Background Services]" -ForegroundColor Yellow
+        if ($script:DSH_ServiceRegistry.Count -gt 0) {
+            foreach ($name in $script:DSH_ServiceRegistry.Keys | Sort-Object) {
+                $svc = $script:DSH_ServiceRegistry[$name]
+                $jobState = if ($svc.Job) { $svc.Job.State.ToString() } else { "Unknown" }
+                $portInfo = if ($svc.Port -gt 0) { ", port $($svc.Port)" } else { "" }
+                $color = if ($jobState -eq 'Running') { "Green" } else { "DarkGray" }
+                Write-Host "  * $($name.PadRight(22)) : [$jobState]$portInfo" -ForegroundColor $color
+            }
+        } else {
+            Write-Host "  * No background services tracked." -ForegroundColor DarkGray
+        }
         Write-Host ""
     }
 
@@ -541,26 +644,56 @@ function Invoke-WorkspaceAction {
         Write-Host "Docs: http://localhost:8001/docs" -ForegroundColor Cyan
         Write-Host "Health: http://localhost:8001/healthz | http://localhost:8001/readyz`n" -ForegroundColor DarkGray
         $workDir = "$WorkspaceRoot\enterprise-rag-pgvector-rbac"
-        $extra = ($ExtraArgs | ForEach-Object { "'$_'" }) -join " "
-        Start-Process powershell -WorkingDirectory $workDir -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", "& '$PythonCmd' -m uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload $extra"
-        Write-Host "[OK] FastAPI Gateway launched in background window." -ForegroundColor Green
+        $apiArgs = @("--reload")
+        if ($ExtraArgs) { $apiArgs += $ExtraArgs }
+        $apiJob = Start-Job -Name "FastAPI-8001" -ScriptBlock {
+            Set-Location $Using:workDir
+            $localArgs = $Using:apiArgs
+            & $Using:PythonCmd -m uvicorn app.main:app --host 0.0.0.0 --port 8001 @localArgs
+        }
+        Register-BackgroundService -Name "FastAPI-8001" -Job $apiJob -Port 8001
+        if (Wait-PortListening -Port 8001 -TimeoutSec 15) {
+            Write-Host "[OK] FastAPI Gateway launched and listening on port 8001." -ForegroundColor Green
+        } else {
+            Write-Host "[WARN] FastAPI Gateway job started but port 8001 not yet listening. Check logs." -ForegroundColor Yellow
+        }
     }
 
     { $_ -in "rag-ui", "streamlit", "ui" } {
         Show-Header "Starting Streamlit UI (Port 8501)" "Green"
         Write-Host "URL: http://localhost:8501`n" -ForegroundColor Cyan
         $workDir = "$WorkspaceRoot\enterprise-rag-pgvector-rbac"
-        $extra = ($ExtraArgs | ForEach-Object { "'$_'" }) -join " "
-        Start-Process powershell -WorkingDirectory $workDir -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", "& '$PythonCmd' -m streamlit run streamlit_app.py --server.port 8501 --server.headless true --server.runOnSave true $extra"
-        Write-Host "[OK] Streamlit UI launched in background window." -ForegroundColor Green
+        $uiArgs = @("--server.runOnSave", "true")
+        if ($ExtraArgs) { $uiArgs += $ExtraArgs }
+        $uiJob = Start-Job -Name "Streamlit-8501" -ScriptBlock {
+            Set-Location $Using:workDir
+            $localArgs = $Using:uiArgs
+            & $Using:PythonCmd -m streamlit run streamlit_app.py --server.port 8501 --server.headless true @localArgs
+        }
+        Register-BackgroundService -Name "Streamlit-8501" -Job $uiJob -Port 8501
+        if (Wait-PortListening -Port 8501 -TimeoutSec 20) {
+            Write-Host "[OK] Streamlit UI launched and listening on port 8501." -ForegroundColor Green
+        } else {
+            Write-Host "[WARN] Streamlit UI job started but port 8501 not yet listening. Check logs." -ForegroundColor Yellow
+        }
     }
 
     { $_ -in "rag-mcp", "mcp" } {
         Show-Header "Starting FastMCP Gateway (HTTP :8000)" "Green"
         $workDir = "$WorkspaceRoot\enterprise-rag-pgvector-rbac"
         $extra = ($ExtraArgs | ForEach-Object { "'$_'" }) -join " "
-        Start-Process powershell -WorkingDirectory $workDir -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", "& '$PythonCmd' -m app.mcp --transport http --host 127.0.0.1 --port 8000 $extra"
-        Write-Host "[OK] FastMCP Gateway launched in background window." -ForegroundColor Green
+        $mcpArgs = if ($extra) { $extra } else { $null }
+        $mcpJob = Start-Job -Name "FastMCP-8000" -ScriptBlock {
+            Set-Location $Using:workDir
+            $mcpArgs = $Using:mcpArgs
+            if ($mcpArgs) { & $Using:PythonCmd -m app.mcp --transport http --host 127.0.0.1 --port 8000 $mcpArgs } else { & $Using:PythonCmd -m app.mcp --transport http --host 127.0.0.1 --port 8000 }
+        }
+        Register-BackgroundService -Name "FastMCP-8000" -Job $mcpJob -Port 8000
+        if (Wait-PortListening -Port 8000 -TimeoutSec 15) {
+            Write-Host "[OK] FastMCP Gateway launched and listening on port 8000." -ForegroundColor Green
+        } else {
+            Write-Host "[WARN] FastMCP Gateway job started but port 8000 not yet listening. Check logs." -ForegroundColor Yellow
+        }
     }
 
     { $_ -in "rag-mcp-ui", "mcp-ui", "mcp-dev", "inspector", "mcp-inspector", "mcp-eval-ui", "mcp-evaluate-ui", "mcp-eval", "mcp-evaluate", "evaluate-ui", "eval-ui", "mcp evaluate ui", "mcp eval ui" } {
@@ -571,13 +704,31 @@ function Invoke-WorkspaceAction {
         $extra = ($ExtraArgs | ForEach-Object { "'$_'" }) -join " "
         $mcpPortListening = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue
         if (-not $mcpPortListening) {
-            Start-Process powershell -WorkingDirectory $workDir -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", "& '$PythonCmd' -m app.mcp --transport http --host 127.0.0.1 --port 8000"
-            Write-Host "[OK] FastMCP Gateway (HTTP :8000) launched in background window." -ForegroundColor Green
+            $mcpJob = Start-Job -Name "FastMCP-8000" -ScriptBlock {
+                Set-Location $Using:workDir
+                & $Using:PythonCmd -m app.mcp --transport http --host 127.0.0.1 --port 8000
+            }
+            Register-BackgroundService -Name "FastMCP-8000" -Job $mcpJob -Port 8000
+            Write-Host "[OK] FastMCP Gateway (HTTP :8000) launched in background." -ForegroundColor Green
             Start-Sleep -Seconds 2
         }
-        $mcpCmd = "`$env:MCP_AUTO_OPEN_ENABLED = 'false'; npx -y @modelcontextprotocol/inspector http://127.0.0.1:8000/mcp $extra"
-        Start-Process powershell -WorkingDirectory $workDir -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", $mcpCmd
-        Write-Host "[OK] FastMCP Inspector & Evaluate UI launched in background window." -ForegroundColor Green
+        # Launch inspector via direct command (no Invoke-Expression) to avoid injection
+        $inspectorArgs = @("http://127.0.0.1:8000/mcp")
+        if ($ExtraArgs) { $inspectorArgs += $ExtraArgs }
+        $mcpInspectorJob = Start-Job -Name "FastMCP-Inspector" -ScriptBlock {
+            Set-Location $Using:workDir
+            $env:MCP_AUTO_OPEN_ENABLED = 'false'
+            $localArgs = $Using:inspectorArgs
+            & npx -y @modelcontextprotocol/inspector@latest @localArgs
+        }
+        Register-BackgroundService -Name "FastMCP-Inspector" -Job $mcpInspectorJob -Port 6274
+        if (Wait-PortListening -Port 6274 -TimeoutSec 30) {
+            Write-Host "[OK] FastMCP Inspector & Evaluate UI launched and listening on port 6274." -ForegroundColor Green
+            Receive-Job -Job $mcpInspectorJob -Keep
+        } else {
+            Write-Host "[WARN] FastMCP Inspector job started but port 6274 not yet listening. Check logs." -ForegroundColor Yellow
+            Receive-Job -Job $mcpInspectorJob -Keep
+        }
     }
 
     { $_ -in "rag-test", "test" } {
@@ -630,8 +781,16 @@ function Invoke-WorkspaceAction {
         Show-Header "Starting Abyssium Studio (Port 5173)" "Magenta"
         Write-Host "URL: http://localhost:5173`n" -ForegroundColor Cyan
         $workDir = "$WorkspaceRoot\abyssium-studio"
-        Start-Process powershell -WorkingDirectory $workDir -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", "npm run dev"
-        Write-Host "[OK] Abyssium Studio launched in background window." -ForegroundColor Green
+        $studioJob = Start-Job -Name "AbyssiumStudio-5173" -ScriptBlock {
+            Set-Location $Using:workDir
+            npm run dev
+        }
+        Register-BackgroundService -Name "AbyssiumStudio-5173" -Job $studioJob -Port 5173
+        if (Wait-PortListening -Port 5173 -TimeoutSec 20) {
+            Write-Host "[OK] Abyssium Studio launched and listening on port 5173." -ForegroundColor Green
+        } else {
+            Write-Host "[WARN] Abyssium Studio job started but port 5173 not yet listening. Check logs." -ForegroundColor Yellow
+        }
     }
 
     { $_ -in "studio-build", "build" } {
@@ -659,15 +818,17 @@ function Invoke-WorkspaceAction {
     # -------------------------------------------------------------
     { $_ -in "start-all", "all", "launch-all" } {
         Show-Header "Auto-Launching Core Services" "Green"
-        Write-Host "Starting: FastAPI API, Streamlit Web App, FastMCP Inspector UI, Abyssium Studio`n" -ForegroundColor DarkGray
+        Write-Host "Starting: FastAPI API, FastMCP Gateway, Streamlit Web App, FastMCP Inspector UI, Abyssium Studio`n" -ForegroundColor DarkGray
 
+        Invoke-WorkspaceAction -TargetAction "mcp" -Arguments @()
         Invoke-WorkspaceAction -TargetAction "api" -Arguments @()
         Invoke-WorkspaceAction -TargetAction "ui" -Arguments @()
         Invoke-WorkspaceAction -TargetAction "mcp-ui" -Arguments @()
         Invoke-WorkspaceAction -TargetAction "studio" -Arguments @()
 
-        Write-Host "All four services launched in separate console windows." -ForegroundColor Green
+        Write-Host "All services launched." -ForegroundColor Green
         Write-Host "  API:        http://localhost:8001" -ForegroundColor Cyan
+        Write-Host "  MCP Gateway:  http://localhost:8000" -ForegroundColor Cyan
         Write-Host "  Web App:    http://localhost:8501" -ForegroundColor Cyan
         Write-Host "  MCP UI:     FastMCP Inspector" -ForegroundColor Cyan
         Write-Host "  Studio:     http://localhost:5173" -ForegroundColor Cyan
@@ -680,58 +841,25 @@ function Invoke-WorkspaceAction {
     { $_ -in "stop-all", "kill-all", "shutdown-all" } {
         Show-Header "Stopping All Workspace Services & Releasing Ports" "Yellow"
 
-        # 1. Stop all workspace services via stop-ports
-        #    (services are launched with Start-Process, not registered as named PowerShell jobs,
-        #     so port-based shutdown is the reliable path)
-        Write-Host "Shutting down all active workspace service ports..." -ForegroundColor Cyan
-        Invoke-WorkspaceAction -TargetAction "stop-ports" -Arguments @()
-
-        # 2. Sweep orphaned service parent processes (e.g. powershell.exe parents of killed
-        #    python/uvicorn/streamlit children that no longer hold a listening port)
-        Write-Host "`nSweeping orphaned service processes..." -ForegroundColor Cyan
-        $servicePatterns = @("app\.mcp", "uvicorn", "streamlit", "npm run dev")
-        $orphaned = @()
-        try {
-            $procs = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
-                $cmd = $_.CommandLine
-                if (-not $cmd) { $false }
-                else {
-                    $isService = $servicePatterns | Where-Object { $cmd -match $_ }
-                    $isPowerShellOrPython = $_.Name -in @("powershell.exe", "python.exe")
-                    $isPowerShellOrPython -and ($isService.Count -gt 0)
-                }
-            }
-            foreach ($p in $procs) {
-                $orphaned += [PSCustomObject]@{ Pid = $p.ProcessId; Name = $p.Name; Cmd = $p.CommandLine }
-            }
-        } catch {
-            # Ignore CIM errors
-        }
-
-        $swept = 0
-        foreach ($o in $orphaned) {
+        # 1. Stop tracked background jobs from the service registry first (clean shutdown).
+        Write-Host "Stopping tracked background services..." -ForegroundColor Cyan
+        foreach ($name in $script:DSH_ServiceRegistry.Keys) {
+            $svc = $script:DSH_ServiceRegistry[$name]
             try {
-                Write-Host "  * Terminating orphaned $($o.Name) (PID $($o.Pid)) ..." -ForegroundColor Yellow
-                cmd /c "taskkill /F /T /PID $($o.Pid)" 2>$null | Out-Null
-                $rem = Get-Process -Id $o.Pid -ErrorAction SilentlyContinue
-                if ($null -eq $rem) {
-                    Write-Host "    [SUCCESS] terminated." -ForegroundColor Green
-                    $swept++
-                } else {
-                    Stop-Process -Id $o.Pid -Force -ErrorAction SilentlyContinue
-                    Write-Host "    [SUCCESS] terminated." -ForegroundColor Green
-                    $swept++
+                if ($svc.Job -and $svc.Job.State -eq 'Running') {
+                    Write-Host "  * Stopping $name ..." -ForegroundColor Yellow
+                    $svc.Job | Stop-Job -Force -ErrorAction SilentlyContinue
+                    $svc.Status = "Stopped"
                 }
             } catch {
-                Write-Host "    [WARNING] Failed to terminate PID $($o.Pid)" -ForegroundColor Red
+                Write-Host "    [WARNING] Failed to stop $name : $($_.Exception.Message)" -ForegroundColor Red
             }
         }
 
-        if ($swept -gt 0) {
-            Write-Host "[OK] Swept $swept orphaned service process(es)." -ForegroundColor Green
-        } else {
-            Write-Host "No orphaned service processes found." -ForegroundColor DarkGray
-        }
+        # 2. Stop all workspace services via stop-ports (port-based shutdown for any
+        #    listeners not launched through tracked jobs).
+        Write-Host "`nShutting down all active workspace service ports..." -ForegroundColor Cyan
+        Invoke-WorkspaceAction -TargetAction "stop-ports" -Arguments @()
     }
 
     # -------------------------------------------------------------
@@ -873,11 +1001,25 @@ function Invoke-WorkspaceAction {
     "clean" {
         Show-Header "Cleaning Workspace Artifacts" "Yellow"
 
-        # Determine cleanup targets: the workspace root (d:\src) and c:\src (if it exists and differs).
+        $whatIf = [bool]$WhatIf
+        if ($whatIf) {
+            Write-Host "[DRY-RUN] WhatIf is set — no files will be deleted." -ForegroundColor Yellow
+        }
+
+        # Determine cleanup targets: the workspace root and c:\src (if it exists and differs).
+        # Only clean c:\src when it is explicitly the same as workspace or confirmed present,
+        # to avoid accidentally wiping an unrelated tree.
         $CleanRoots = @($WorkspaceRoot)
         $Csrc = "c:\src"
         if ((Test-Path $Csrc) -and ($Csrc -ne $WorkspaceRoot)) {
-            $CleanRoots += $Csrc
+            # Only include c:\src when it actually contains workspace projects to avoid
+            # wiping an unrelated c:\src tree.
+            $hasProjects = Test-Path (Join-Path $Csrc "enterprise-rag-pgvector-rbac")
+            if ($hasProjects) {
+                $CleanRoots += $Csrc
+            } else {
+                Write-Host "[SKIP] c:\src does not appear to be a workspace root (no enterprise-rag-pgvector-rbac). Skipping." -ForegroundColor DarkGray
+            }
         }
 
         # 1. node_modules removal via poc script or fallback
@@ -889,14 +1031,20 @@ function Invoke-WorkspaceAction {
         foreach ($root in $CleanRoots) {
             Write-Host "`nCleaning node_modules under $root..." -ForegroundColor Yellow
             if (Test-Path $removeNodeScript) {
-                & $removeNodeScript -Path $root -Confirm:$false -Exclude '\\\.venv\\'
+                $removeArgs = @{ Path = $root; Confirm = $false; Exclude = '\\\.venv\\' }
+                if ($whatIf) { Write-Host "[DRY-RUN] Would invoke: & $removeNodeScript -Path $root -Confirm:\$false -Exclude '\\.venv\\'" -ForegroundColor DarkGray }
+                else { & $removeNodeScript @removeArgs }
             } else {
                 Write-Host "Pruning node_modules directories..." -ForegroundColor Yellow
                 Get-ChildItem -Path $root -Recurse -Directory -Filter "node_modules" -ErrorAction SilentlyContinue |
                     Where-Object { $_.FullName -notmatch '\\\.venv\\' } |
                     ForEach-Object {
-                        Write-Host "Removing $($_.FullName)..." -ForegroundColor DarkGray
-                        Remove-Item -Path $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
+                        if ($whatIf) {
+                            Write-Host "[DRY-RUN] Would remove $($_.FullName)" -ForegroundColor DarkGray
+                        } else {
+                            Write-Host "Removing $($_.FullName)..." -ForegroundColor DarkGray
+                            Remove-Item -Path $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
+                        }
                     }
             }
         }
@@ -907,8 +1055,12 @@ function Invoke-WorkspaceAction {
             Get-ChildItem -Path $root -Recurse -Directory -Filter "__pycache__" -ErrorAction SilentlyContinue |
                 Where-Object { $_.FullName -notmatch '\\\.venv\\' } |
                 ForEach-Object {
-                    Write-Host "Removing $($_.FullName)..." -ForegroundColor DarkGray
-                    Remove-Item -Path $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
+                    if ($whatIf) {
+                        Write-Host "[DRY-RUN] Would remove $($_.FullName)" -ForegroundColor DarkGray
+                    } else {
+                        Write-Host "Removing $($_.FullName)..." -ForegroundColor DarkGray
+                        Remove-Item -Path $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
+                    }
                 }
         }
 
@@ -918,8 +1070,12 @@ function Invoke-WorkspaceAction {
             Get-ChildItem -Path $root -Recurse -Directory -Filter ".pytest_cache" -ErrorAction SilentlyContinue |
                 Where-Object { $_.FullName -notmatch '\\\.venv\\' } |
                 ForEach-Object {
-                    Write-Host "Removing $($_.FullName)..." -ForegroundColor DarkGray
-                    Remove-Item -Path $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
+                    if ($whatIf) {
+                        Write-Host "[DRY-RUN] Would remove $($_.FullName)" -ForegroundColor DarkGray
+                    } else {
+                        Write-Host "Removing $($_.FullName)..." -ForegroundColor DarkGray
+                        Remove-Item -Path $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
+                    }
                 }
         }
 
@@ -927,12 +1083,20 @@ function Invoke-WorkspaceAction {
         foreach ($root in $CleanRoots) {
             $studioDist = Join-Path $root "abyssium-studio\dist"
             if (Test-Path $studioDist) {
-                Write-Host "`nRemoving $studioDist..." -ForegroundColor Yellow
-                Remove-Item -Path $studioDist -Recurse -Force -ErrorAction SilentlyContinue
+                if ($whatIf) {
+                    Write-Host "[DRY-RUN] Would remove $studioDist..." -ForegroundColor DarkGray
+                } else {
+                    Write-Host "`nRemoving $studioDist..." -ForegroundColor Yellow
+                    Remove-Item -Path $studioDist -Recurse -Force -ErrorAction SilentlyContinue
+                }
             }
         }
 
-        Write-Host "`nWorkspace cleanup complete!" -ForegroundColor Green
+        if ($whatIf) {
+            Write-Host "`n[DRY-RUN] Workspace cleanup dry-run complete — nothing was deleted." -ForegroundColor Yellow
+        } else {
+            Write-Host "`nWorkspace cleanup complete!" -ForegroundColor Green
+        }
     }
 
     # -------------------------------------------------------------
@@ -962,18 +1126,10 @@ function Invoke-WorkspaceAction {
                 Write-Host "  * Port $port : No active process found." -ForegroundColor DarkGray
             } else {
                 foreach ($procId in $pidsToKill) {
+                    # Kill only the process actually holding the port (and its tree).
+                    # Do NOT walk up to parent processes based on command-line substring
+                    # matching — that can kill unrelated IDE/terminal/shell processes.
                     $targetPid = $procId
-                    try {
-                        $cimProc = Get-CimInstance Win32_Process -Filter "ProcessId = $procId" -ErrorAction SilentlyContinue
-                        if ($cimProc -and $cimProc.ParentProcessId) {
-                            $parentProc = Get-CimInstance Win32_Process -Filter "ProcessId = $($cimProc.ParentProcessId)" -ErrorAction SilentlyContinue
-                            if ($parentProc -and $parentProc.CommandLine -and $parentProc.CommandLine -match 'uvicorn|watchfiles|fastmcp|streamlit') {
-                                $targetPid = $parentProc.ProcessId
-                            }
-                        }
-                    } catch {
-                        # Ignore CIM lookup errors
-                    }
 
                     $procName = "PID $targetPid"
                     try {
@@ -1068,7 +1224,8 @@ function Invoke-WorkspaceAction {
     { $_ -in "credits", "balance", "billing" } {
         Show-Header "API Credit & Balance Summary (OpenAI, Gemini, OpenRouter)" "Cyan"
         
-        # Load .env if present
+        # Load .env if present. Only set variables that look like API/config keys; do not
+        # blindly overwrite the whole process environment.
         $envPath = Join-Path $WorkspaceRoot ".env"
         if (-not (Test-Path $envPath)) {
             $envPath = Join-Path $ScriptDir ".env"
@@ -1076,7 +1233,12 @@ function Invoke-WorkspaceAction {
         if (Test-Path $envPath) {
             Get-Content $envPath | ForEach-Object {
                 if ($_ -match '^\s*([^#\s][^=]*?)\s*=\s*(.*)\s*$') {
-                    [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process')
+                    $key = $matches[1].Trim()
+                    $val = $matches[2]
+                    # Only import known API/env variables to avoid polluting the process env.
+                    if ($key -match '^(OPENROUTER|OPENAI|GOOGLE|API|KEY|TOKEN|SECRET|PASS|PORT|HOST|URL|ENV)_') {
+                        [Environment]::SetEnvironmentVariable($key, $val, 'Process')
+                    }
                 }
             }
         }
@@ -1095,10 +1257,12 @@ function Invoke-WorkspaceAction {
                 Write-Host "SUCCESS" -ForegroundColor Green -NoNewline
                 Write-Host " | Remaining: `$$balance (Total: `$$total, Used: `$$usage)" -ForegroundColor White
                 Write-Host "                  Dashboard: https://openrouter.ai/settings/credits" -ForegroundColor DarkGray
+                Write-Host "                  Key: $(Mask-Secret $env:OPENROUTER_API_KEY)" -ForegroundColor DarkGray
             } catch {
                 Write-Host "  * OpenRouter  : " -NoNewline
                 Write-Host "FAILED" -ForegroundColor Red -NoNewline
-                Write-Host " ($($_))" -ForegroundColor DarkGray
+                Write-Host " (see error details above; key: $(Mask-Secret $env:OPENROUTER_API_KEY))" -ForegroundColor DarkGray
+                Write-Host "    Error type: $($_.CategoryInfo.Reason)" -ForegroundColor DarkGray
             }
         } else {
             Write-Host "  * OpenRouter  : [SKIPPED] OPENROUTER_API_KEY not found in environment." -ForegroundColor Yellow
@@ -1113,10 +1277,12 @@ function Invoke-WorkspaceAction {
                 Write-Host "ACTIVE" -ForegroundColor Green -NoNewline
                 Write-Host " ($( $res.data.Count ) models available)" -ForegroundColor White
                 Write-Host "                  Billing / Credits Overview: https://platform.openai.com/settings/organization/billing/overview" -ForegroundColor DarkGray
+                Write-Host "                  Key: $(Mask-Secret $env:OPENAI_API_KEY)" -ForegroundColor DarkGray
             } catch {
                 Write-Host "  * OpenAI      : " -NoNewline
                 Write-Host "FAILED" -ForegroundColor Red -NoNewline
-                Write-Host " ($($_))" -ForegroundColor DarkGray
+                Write-Host " (see error details above; key: $(Mask-Secret $env:OPENAI_API_KEY))" -ForegroundColor DarkGray
+                Write-Host "    Error type: $($_.CategoryInfo.Reason)" -ForegroundColor DarkGray
             }
         } else {
             Write-Host "  * OpenAI      : [SKIPPED] OPENAI_API_KEY not found in environment." -ForegroundColor Yellow
@@ -1125,16 +1291,20 @@ function Invoke-WorkspaceAction {
         # 3. Gemini / Google AI Studio Key Status & Billing reference
         if ($env:GOOGLE_API_KEY) {
             try {
+                # Do NOT print the key in the URL; use header-based auth style where possible.
+                # The generativelanguage API requires the key as a query param for this endpoint.
                 $uri = "https://generativelanguage.googleapis.com/v1beta/models?key=$($env:GOOGLE_API_KEY)"
                 $res = Invoke-RestMethod -Uri $uri -Method Get -TimeoutSec 10 -ErrorAction Stop
                 Write-Host "  * Gemini      : " -NoNewline
                 Write-Host "ACTIVE" -ForegroundColor Green -NoNewline
                 Write-Host " ($( $res.models.Count ) models available)" -ForegroundColor White
-                Write-Host "                  Billing & Pricing: https://aistudio.google.com/billing?billing=01D53A-B8503A-AFFCEC" -ForegroundColor DarkGray
+                Write-Host "                  Billing & Pricing: https://aistudio.google.com/billing" -ForegroundColor DarkGray
+                Write-Host "                  Key: $(Mask-Secret $env:GOOGLE_API_KEY)" -ForegroundColor DarkGray
             } catch {
                 Write-Host "  * Gemini      : " -NoNewline
                 Write-Host "FAILED" -ForegroundColor Red -NoNewline
-                Write-Host " ($($_))" -ForegroundColor DarkGray
+                Write-Host " (see error details above; key: $(Mask-Secret $env:GOOGLE_API_KEY))" -ForegroundColor DarkGray
+                Write-Host "    Error type: $($_.CategoryInfo.Reason)" -ForegroundColor DarkGray
             }
         } else {
             Write-Host "  * Gemini      : [SKIPPED] GOOGLE_API_KEY not found in environment." -ForegroundColor Yellow
@@ -1154,7 +1324,20 @@ function Invoke-WorkspaceAction {
             Write-Host "Creating Python virtual environment in .venv..." -ForegroundColor Yellow
             python -m venv (Join-Path $WorkspaceRoot ".venv")
         }
-        Write-Host "[OK] Python venv ready: $VenvPython" -ForegroundColor Green
+        # Verify the venv python actually runs; fall back to system python if it doesn't.
+        if (-not (Test-Path $VenvPython)) {
+            Write-Host "[WARN] Venv python not found at $VenvPython; falling back to system python." -ForegroundColor Yellow
+            $PythonCmd = "python"
+        } else {
+            $pyCheck = & $VenvPython --version 2>$null
+            if (-not $pyCheck) {
+                Write-Host "[WARN] Venv python at $VenvPython is not executable; falling back to system python." -ForegroundColor Yellow
+                $PythonCmd = "python"
+            } else {
+                $PythonCmd = $VenvPython
+                Write-Host "[OK] Python venv ready: $VenvPython ($pyCheck)" -ForegroundColor Green
+            }
+        }
 
         # 2. Enterprise RAG Dependencies
         $reqFile = Join-Path $WorkspaceRoot "enterprise-rag-pgvector-rbac\requirements.txt"
@@ -1225,14 +1408,18 @@ function Invoke-WorkspaceAction {
     { $_ -in "skillguard-ui" } {
         Show-Header "SkillGuard - Web Dashboard (:8765)" "Cyan"
         $srcParent = Split-Path $PSScriptRoot -Parent
-        $pFlags = (Get-ChildItem -Path $srcParent -Directory | ForEach-Object { "-p '$($_.FullName)'" }) -join " "
+        $pFlags = (Get-ChildItem -Path $srcParent -Directory | ForEach-Object { "-p", $_.FullName })
         $sgPython = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
         if (-not (Test-Path $sgPython)) { $sgPython = $PythonCmd }
-        $extra = ($Arguments | ForEach-Object { "'$_'" }) -join " "
-        $cmd = "`$env:PYTHONPATH = '$PSScriptRoot\src'; & '$sgPython' -m skillguard.cli ui $pFlags $extra"
+        $extra = $Arguments
         Write-Host "Starting SkillGuard Dashboard in background window..." -ForegroundColor Green
         Write-Host "URL: http://127.0.0.1:8765`n" -ForegroundColor Cyan
-        Start-Process powershell -WorkingDirectory $PSScriptRoot -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", $cmd
+        $sgJob = Start-Job -Name "SkillGuard-UI-8765" -ScriptBlock {
+            Set-Location $Using:PSScriptRoot
+            $env:PYTHONPATH = "$Using:PSScriptRoot\src"
+            & $Using:sgPython -m skillguard.cli ui $Using:pFlags $Using:extra
+        }
+        Register-BackgroundService -Name "SkillGuard-UI-8765" -Job $sgJob -Port 8765
     }
 
     # -------------------------------------------------------------
