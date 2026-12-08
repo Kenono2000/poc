@@ -327,17 +327,18 @@ $MenuItems = [ordered]@{
     "10" = @{ Action = "skillguard-scan";  Category = "Main";        Desc = "Scan Discovered Global & Project Skills" }
     "11" = @{ Action = "skillguard-check"; Category = "Main";        Desc = "Check Skill Conflicts & Predict Problems" }
     "12" = @{ Action = "skillguard-ui";    Category = "Main";        Desc = "Launch SkillGuard Web Dashboard (:8765)" }
+    "13" = @{ Action = "gcp-auth";         Category = "Main";        Desc = "Get GCP OAuth Access & Refresh Token (gcp_auth_token.py)" }
 
-    "13" = @{ Action = "open-urls";        Category = "Maintenance"; Desc = "Open Active Web Dashboards in Browser" }
-    "14" = @{ Action = "healthz";          Category = "Maintenance"; Desc = "Run Automated Health Check on Running Services" }
-    "15" = @{ Action = "test";             Category = "Maintenance"; Desc = "Run Pytest Suite (130 offline tests)" }
-    "16" = @{ Action = "ingest";           Category = "Maintenance"; Desc = "Run Document Ingestion Pipeline" }
-    "17" = @{ Action = "stop-ports";       Category = "Maintenance"; Desc = "Shut Down Active Processes from Option 8" }
-    "18" = @{ Action = "activate";         Category = "Maintenance"; Desc = "Show Python venv Activation Command" }
-    "19" = @{ Action = "clean";            Category = "Maintenance"; Desc = "Safely Prune node_modules & pycache to clean c:\src and d:\src" }
-    "20" = @{ Action = "credits";          Category = "Maintenance"; Desc = "Check API Credit Balances for OpenAI, Gemini & OpenRouter" }
-    "21" = @{ Action = "setup";            Category = "Maintenance"; Desc = "Verify & Install Python/Node Dependencies" }
-    "22" = @{ Action = "help";             Category = "Maintenance"; Desc = "Display Reference Guide & Help" }
+    "14" = @{ Action = "open-urls";        Category = "Maintenance"; Desc = "Open Active Web Dashboards in Browser" }
+    "15" = @{ Action = "healthz";          Category = "Maintenance"; Desc = "Run Automated Health Check on Running Services" }
+    "16" = @{ Action = "test";             Category = "Maintenance"; Desc = "Run Pytest Suite (130 offline tests)" }
+    "17" = @{ Action = "ingest";           Category = "Maintenance"; Desc = "Run Document Ingestion Pipeline" }
+    "18" = @{ Action = "stop-ports";       Category = "Maintenance"; Desc = "Shut Down Active Processes from Option 8" }
+    "19" = @{ Action = "activate";         Category = "Maintenance"; Desc = "Show Python venv Activation Command" }
+    "20" = @{ Action = "clean";            Category = "Maintenance"; Desc = "Safely Prune node_modules & pycache to clean c:\src and d:\src" }
+    "21" = @{ Action = "credits";          Category = "Maintenance"; Desc = "Check API Credit Balances for OpenAI, Gemini & OpenRouter" }
+    "22" = @{ Action = "setup";            Category = "Maintenance"; Desc = "Verify & Install Python/Node Dependencies" }
+    "23" = @{ Action = "help";             Category = "Maintenance"; Desc = "Display Reference Guide & Help" }
 }
 
 function Show-Header {
@@ -439,8 +440,8 @@ function Start-MenuLoop {
             $chosenAction = $selection
         }
 
-        Invoke-WorkspaceAction -TargetAction $chosenAction -Arguments @()
         $lastAction = $chosenAction
+        Invoke-WorkspaceAction -TargetAction $chosenAction -Arguments @()
 
         # Visual separator so the return-to-menu prompt stays clearly visible
         # even after a long report (e.g. status, healthz, credits, ports) that
@@ -452,24 +453,24 @@ function Start-MenuLoop {
             break
         }
         $resume = $resume.Trim()
-        if ([string]::IsNullOrWhiteSpace($resume)) { continue }
         if ($resume.ToLower() -in "q", "quit", "exit") {
             Write-Host "`nExiting Workspace Orchestrator. Goodbye!" -ForegroundColor Cyan
             break
         }
-        # A direct command/option typed at the resume prompt runs immediately.
-        # Guard against accidentally re-running the same action that just completed.
-        if ($MenuItems.Contains($resume)) {
-            $chosenAction = $MenuItems[$resume].Action
-        } else {
-            $chosenAction = $resume
+        # If the user typed a new option/command directly at the resume prompt, run it.
+        if (-not [string]::IsNullOrWhiteSpace($resume)) {
+            if ($MenuItems.Contains($resume)) {
+                $chosenAction = $MenuItems[$resume].Action
+            } else {
+                $chosenAction = $resume
+                if ($chosenAction -eq $lastAction) {
+                    Write-Host "Skipping repeat of '$chosenAction' (just ran). Press [Enter] to continue." -ForegroundColor DarkGray
+                    continue
+                }
+            }
+            $lastAction = $chosenAction
+            Invoke-WorkspaceAction -TargetAction $chosenAction -Arguments @()
         }
-        if ($chosenAction -eq $lastAction) {
-            Write-Host "Skipping repeat of '$chosenAction' (just ran). Press [Enter] to continue." -ForegroundColor DarkGray
-            continue
-        }
-        $lastAction = $chosenAction
-        Invoke-WorkspaceAction -TargetAction $chosenAction -Arguments @()
     }
 }
 
@@ -679,7 +680,7 @@ function Invoke-WorkspaceAction {
         $uiArgs = @("--server.runOnSave", "true")
         if ($ExtraArgs) { $uiArgs += $ExtraArgs }
         $argStr = ($uiArgs | ForEach-Object { "'$_'" }) -join " "
-        $cmd = "& '$PythonCmd' -m streamlit run streamlit_app.py --server.port 8501 --server.headless true $argStr"
+        $cmd = "`$env:PYTHONPATH = '$WorkspaceRoot\quality-gate;' + `$env:PYTHONPATH; & '$PythonCmd' -m streamlit run streamlit_app.py --server.port 8501 --server.headless true $argStr 2>&1 | ForEach-Object { `$_ -replace '\x1b\[[0-9;]*m', '' }"
         $uiProc = Start-ServiceConsole -Title "Streamlit-8501" -WorkingDirectory $workDir -Command $cmd
         Register-BackgroundService -Name "Streamlit-8501" -Process $uiProc -Port 8501
         if (Wait-PortListening -Port 8501 -TimeoutSec 20) {
@@ -1222,6 +1223,15 @@ function Invoke-WorkspaceAction {
     # -------------------------------------------------------------
     # API Credit Balance Checker
     # -------------------------------------------------------------
+    { $_ -in "gcp-auth", "gcp-token" } {
+        Show-Header "Getting GCP OAuth Token"
+        $gcpScript = Join-Path $PSScriptRoot "script\py\gcp_auth_token.py"
+        if (-not (Test-Path $gcpScript)) {
+            Write-Host "[ERROR] Script not found: $gcpScript" -ForegroundColor Red
+            return
+        }
+        python $gcpScript
+    }
     { $_ -in "credits", "balance", "billing" } {
         Show-Header "API Credit & Balance Summary (OpenAI, Gemini, OpenRouter)" "Cyan"
         
