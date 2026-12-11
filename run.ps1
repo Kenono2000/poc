@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Central Workspace Orchestrator for c:\src
 .DESCRIPTION
@@ -656,20 +656,20 @@ function Invoke-WorkspaceAction {
     # Enterprise RAG Stack
     # -------------------------------------------------------------
     { $_ -in "rag-api", "api" } {
-        Show-Header "Starting FastAPI Gateway (Port 8000)" "Green"
-        Write-Host "Docs: http://127.0.0.1:8000/docs" -ForegroundColor Cyan
-        Write-Host "Health: http://127.0.0.1:8000/healthz | http://127.0.0.1:8000/readyz`n" -ForegroundColor DarkGray
+        Show-Header "Starting FastAPI Gateway (Port 8001)" "Green"
+        Write-Host "Docs: http://127.0.0.1:8001/docs" -ForegroundColor Cyan
+        Write-Host "Health: http://127.0.0.1:8001/healthz | http://127.0.0.1:8001/readyz`n" -ForegroundColor DarkGray
         $workDir = "$WorkspaceRoot\enterprise-rag-pgvector-rbac"
         $apiArgs = @("--no-use-colors")
         if ($ExtraArgs) { $apiArgs += $ExtraArgs }
         $argStr = ($apiArgs | ForEach-Object { "'$_'" }) -join " "
-        $cmd = "uv run --with ruff uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload $argStr"
-        $apiProc = Start-ServiceConsole -Title "FastAPI-8000" -WorkingDirectory $workDir -Command $cmd
-        Register-BackgroundService -Name "FastAPI-8000" -Process $apiProc -Port 8000
-        if (Wait-PortListening -Port 8000 -TimeoutSec 15) {
-            Write-Host "[OK] FastAPI Gateway launched in new console and listening on port 8000." -ForegroundColor Green
+        $cmd = "uv run --with ruff uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload $argStr"
+        $apiProc = Start-ServiceConsole -Title "FastAPI-8001" -WorkingDirectory $workDir -Command $cmd
+        Register-BackgroundService -Name "FastAPI-8001" -Process $apiProc -Port 8001
+        if (Wait-PortListening -Port 8001 -TimeoutSec 15) {
+            Write-Host "[OK] FastAPI Gateway launched in new console and listening on port 8001." -ForegroundColor Green
         } else {
-            Write-Host "[WARN] FastAPI Gateway console started but port 8000 not yet listening. Check the FastAPI-8000 console window." -ForegroundColor Yellow
+            Write-Host "[WARN] FastAPI Gateway console started but port 8001 not yet listening. Check the FastAPI-8001 console window." -ForegroundColor Yellow
         }
     }
 
