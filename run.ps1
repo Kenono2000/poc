@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Central Workspace Orchestrator for c:\src
 .DESCRIPTION
@@ -339,6 +339,7 @@ $MenuItems = [ordered]@{
     "21" = @{ Action = "credits";          Category = "Maintenance"; Desc = "Check API Credit Balances for OpenAI, Gemini & OpenRouter" }
     "22" = @{ Action = "setup";            Category = "Maintenance"; Desc = "Verify & Install Python/Node Dependencies" }
     "23" = @{ Action = "help";             Category = "Maintenance"; Desc = "Display Reference Guide & Help" }
+    "24" = @{ Action = "clear";            Category = "Maintenance"; Desc = "Reset / Clear Console Screen" }
 }
 
 function Show-Header {
@@ -409,6 +410,7 @@ function Show-Help {
     Write-Host "  clean              Safely prune node_modules & pycache to clean c:\src and d:\src (excludes .venv)"
     Write-Host "  setup              Verify & install dependencies for Python and Node projects"
     Write-Host "  credits            Check API credit balances for OpenAI, Gemini, and OpenRouter"
+    Write-Host "  clear, cls, reset  Reset / clear the console screen"
     Write-Host "  help, ?            Display this reference guide`n"
 }
 
@@ -1446,6 +1448,11 @@ function Invoke-WorkspaceAction {
         $dockerProc = Start-ServiceConsole -Title $title -WorkingDirectory $workDir -Command $cmd
         Register-BackgroundService -Name $title -Process $dockerProc -Port 0
         Write-Host "[OK] Opened new console '$title' running: $cmd" -ForegroundColor Green
+    }
+
+    { $_ -in "clear", "cls", "reset" } {
+        Clear-Host
+        Show-InteractiveMenu
     }
 
     # -------------------------------------------------------------
