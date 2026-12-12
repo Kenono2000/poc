@@ -410,7 +410,7 @@ function Show-Help {
     Write-Host "  clean              Safely prune node_modules & pycache to clean c:\src and d:\src (excludes .venv)"
     Write-Host "  setup              Verify & install dependencies for Python and Node projects"
     Write-Host "  credits            Check API credit balances for OpenAI, Gemini, and OpenRouter"
-    Write-Host "  clear, cls, reset  Reset / clear the console screen"
+    Write-Host "  c, clear, cls, reset Reset / clear the console screen"
     Write-Host "  help, ?            Display this reference guide`n"
 }
 
@@ -444,6 +444,7 @@ function Start-MenuLoop {
 
         $lastAction = $chosenAction
         Invoke-WorkspaceAction -TargetAction $chosenAction -Arguments @()
+        if ($chosenAction -in "c", "clear", "cls", "reset") { continue }
 
         # Visual separator so the return-to-menu prompt stays clearly visible
         # even after a long report (e.g. status, healthz, credits, ports) that
@@ -1450,8 +1451,8 @@ function Invoke-WorkspaceAction {
         Write-Host "[OK] Opened new console '$title' running: $cmd" -ForegroundColor Green
     }
 
-    { $_ -in "clear", "cls", "reset" } {
-        Clear-Host
+    { $_ -in "c", "clear", "cls", "reset" } {
+        [Console]::Write("$([char]27)[2J$([char]27)[3J$([char]27)[H")
         Show-InteractiveMenu
     }
 
