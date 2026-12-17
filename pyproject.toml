@@ -21,12 +21,21 @@ dev = [
     "pytest>=8.0.0",
     "ruff>=0.6.0",
 ]
+tokens = [
+    "tiktoken>=0.7.0",
+]
+embeddings = [
+    "sentence-transformers>=3.0.0",
+]
 
 [project.scripts]
 skillguard = "skillguard.cli:app"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+skillguard = ["builtin_skills/**/SKILL.md"]
 
 [tool.ruff]
 line-length = 120
