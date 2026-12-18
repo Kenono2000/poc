@@ -1248,7 +1248,7 @@ function Invoke-WorkspaceAction {
             Get-Content $envPath | ForEach-Object {
                 if ($_ -match '^\s*([^#\s][^=]*?)\s*=\s*(.*)\s*$') {
                     $key = $matches[1].Trim()
-                    $val = $matches[2]
+                    $val = $matches[2].Trim().Trim('"').Trim("'")
                     # Only import known API/env variables to avoid polluting the process env.
                     if ($key -match '^(OPENROUTER|OPENAI|GOOGLE|API|KEY|TOKEN|SECRET|PASS|PORT|HOST|URL|ENV)_') {
                         [Environment]::SetEnvironmentVariable($key, $val, 'Process')
@@ -1263,19 +1263,33 @@ function Invoke-WorkspaceAction {
         if ($env:OPENROUTER_API_KEY) {
             try {
                 $headers = @{ "Authorization" = "Bearer $($env:OPENROUTER_API_KEY)" }
-                $res = Invoke-RestMethod -Uri "https://openrouter.ai/api/v1/credits" -Headers $headers -TimeoutSec 10 -ErrorAction Stop
+                $resp = Invoke-WebRequest -Uri "https://openrouter.ai/api/v1/credits" -Headers $headers -Method Get -TimeoutSec 10 -ErrorAction Stop
+                $res = $resp.Content | ConvertFrom-Json
                 $total = $res.data.total_credits
                 $usage = $res.data.total_usage
                 $balance = $total - $usage
                 Write-Host "  * OpenRouter  : " -NoNewline
                 Write-Host "SUCCESS" -ForegroundColor Green -NoNewline
                 Write-Host " | Remaining: `$$balance (Total: `$$total, Used: `$$usage)" -ForegroundColor White
+
+                # Note: OpenRouter does not expose rate-limit headers on /api/v1/credits or
+                # /api/v1/models. Rate limits are enforced per-request on generation
+                # (chat/completions) endpoints and returned via headers such as
+                # anthropic-ratelimit-unified-status and Retry-After on those responses.
+
                 Write-Host "                  Dashboard: https://openrouter.ai/settings/credits" -ForegroundColor DarkGray
                 Write-Host "                  Key: $(Mask-Secret $env:OPENROUTER_API_KEY)" -ForegroundColor DarkGray
             } catch {
+                $status = $null
+                $body   = $null
+                if ($_.Exception.Response) {
+                    $status = $_.Exception.Response.StatusCode
+                    try { $body = $_.Exception.Response.GetResponseStream(); $reader = New-Object System.IO.StreamReader($body); $body = $reader.ReadToEnd() } catch {}
+                }
                 Write-Host "  * OpenRouter  : " -NoNewline
                 Write-Host "FAILED" -ForegroundColor Red -NoNewline
-                Write-Host " (see error details above; key: $(Mask-Secret $env:OPENROUTER_API_KEY))" -ForegroundColor DarkGray
+                Write-Host " (status: $status ; key: $(Mask-Secret $env:OPENROUTER_API_KEY))" -ForegroundColor DarkGray
+                if ($body) { Write-Host "    Response: $body" -ForegroundColor DarkGray }
                 Write-Host "    Error type: $($_.CategoryInfo.Reason)" -ForegroundColor DarkGray
             }
         } else {
@@ -1293,9 +1307,16 @@ function Invoke-WorkspaceAction {
                 Write-Host "                  Billing / Credits Overview: https://platform.openai.com/settings/organization/billing/overview" -ForegroundColor DarkGray
                 Write-Host "                  Key: $(Mask-Secret $env:OPENAI_API_KEY)" -ForegroundColor DarkGray
             } catch {
+                $status = $null
+                $body   = $null
+                if ($_.Exception.Response) {
+                    $status = $_.Exception.Response.StatusCode
+                    try { $body = $_.Exception.Response.GetResponseStream(); $reader = New-Object System.IO.StreamReader($body); $body = $reader.ReadToEnd() } catch {}
+                }
                 Write-Host "  * OpenAI      : " -NoNewline
                 Write-Host "FAILED" -ForegroundColor Red -NoNewline
-                Write-Host " (see error details above; key: $(Mask-Secret $env:OPENAI_API_KEY))" -ForegroundColor DarkGray
+                Write-Host " (status: $status ; key: $(Mask-Secret $env:OPENAI_API_KEY))" -ForegroundColor DarkGray
+                if ($body) { Write-Host "    Response: $body" -ForegroundColor DarkGray }
                 Write-Host "    Error type: $($_.CategoryInfo.Reason)" -ForegroundColor DarkGray
             }
         } else {
@@ -1315,9 +1336,16 @@ function Invoke-WorkspaceAction {
                 Write-Host "                  Billing & Pricing: https://aistudio.google.com/billing" -ForegroundColor DarkGray
                 Write-Host "                  Key: $(Mask-Secret $env:GOOGLE_API_KEY)" -ForegroundColor DarkGray
             } catch {
+                $status = $null
+                $body   = $null
+                if ($_.Exception.Response) {
+                    $status = $_.Exception.Response.StatusCode
+                    try { $body = $_.Exception.Response.GetResponseStream(); $reader = New-Object System.IO.StreamReader($body); $body = $reader.ReadToEnd() } catch {}
+                }
                 Write-Host "  * Gemini      : " -NoNewline
                 Write-Host "FAILED" -ForegroundColor Red -NoNewline
-                Write-Host " (see error details above; key: $(Mask-Secret $env:GOOGLE_API_KEY))" -ForegroundColor DarkGray
+                Write-Host " (status: $status ; key: $(Mask-Secret $env:GOOGLE_API_KEY))" -ForegroundColor DarkGray
+                if ($body) { Write-Host "    Response: $body" -ForegroundColor DarkGray }
                 Write-Host "    Error type: $($_.CategoryInfo.Reason)" -ForegroundColor DarkGray
             }
         } else {
