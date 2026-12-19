@@ -17,18 +17,13 @@
     .\poc\run.ps1 mcp             # Run FastMCP Gateway
     .\poc\run.ps1 mcp-ui          # Run FastMCP Inspector / Evaluate UI (Local Testing)
     .\poc\run.ps1 mcp-eval-ui     # Run FastMCP Evaluate UI (interactive tool evaluation)
-    .\poc\run.ps1 test            # Run offline pytest suite (130 tests)
     .\poc\run.ps1 ingest          # Run document ingestion pipeline
     .\poc\run.ps1 studio          # Launch Abyssium Studio Vite dev server (:5173)
     .\poc\run.ps1 build           # Build Abyssium Studio production bundle
     .\poc\run.ps1 lint            # Run Abyssium Studio ESLint validation
     .\poc\run.ps1 ollama          # Run local Ollama AI session (deepseek-r1:8b)
-    .\poc\run.ps1 activate        # Show Python venv activation command
     .\poc\run.ps1 clean           # Safely prune node_modules & pycache to clean c:\src and d:\src (excludes .venv)
     .\poc\run.ps1 ports           # Find and list all active listening ports and processes
-    .\poc\run.ps1 stop-ports      # Shut down processes on active labeled 4-digit ports
-    .\poc\run.ps1 setup           # Verify & install dependencies for Python and Node
-    .\poc\run.ps1 help            # Display reference guide and available commands
     .\poc\run.ps1 start-all       # Auto-start API, Web App, MCP UI & Abyssium Studio
     .\poc\run.ps1 stop-all        # Stop all background jobs & shut down active ports
     .\poc\run.ps1 open-urls       # Open all active web dashboards in browser
@@ -324,22 +319,17 @@ $MenuItems = [ordered]@{
     "7"  = @{ Action = "mcp";              Category = "Main";        Desc = "Start FastMCP Gateway (python -m app.mcp --transport http --host 127.0.0.1 --port 8000)" }
     "8"  = @{ Action = "ports";            Category = "Main";        Desc = "Find and Display Active Labeled 4-Digit Ports" }
     "9"  = @{ Action = "status";           Category = "Main";        Desc = "Workspace Status, Ports, Git & Container Overview" }
-    "10" = @{ Action = "skillguard-scan";  Category = "Main";        Desc = "Scan Discovered Global & Project Skills" }
-    "11" = @{ Action = "skillguard-check"; Category = "Main";        Desc = "Check Skill Conflicts & Predict Problems" }
-    "12" = @{ Action = "skillguard-ui";    Category = "Main";        Desc = "Launch SkillGuard Web Dashboard (:8765)" }
-    "13" = @{ Action = "gcp-auth";         Category = "Main";        Desc = "Get GCP OAuth Access & Refresh Token (gcp_auth_token.py)" }
+    "10" = @{ Action = "gcp-auth";         Category = "Main";        Desc = "Get GCP OAuth Access & Refresh Token (gcp_auth_token.py)" }
 
-    "14" = @{ Action = "open-urls";        Category = "Maintenance"; Desc = "Open Active Web Dashboards in Browser" }
-    "15" = @{ Action = "healthz";          Category = "Maintenance"; Desc = "Run Automated Health Check on Running Services" }
-    "16" = @{ Action = "test";             Category = "Maintenance"; Desc = "Run Pytest Suite (130 offline tests)" }
-    "17" = @{ Action = "ingest";           Category = "Maintenance"; Desc = "Run Document Ingestion Pipeline" }
-    "18" = @{ Action = "stop-ports";       Category = "Maintenance"; Desc = "Shut Down Active Processes from Option 8" }
-    "19" = @{ Action = "activate";         Category = "Maintenance"; Desc = "Show Python venv Activation Command" }
-    "20" = @{ Action = "clean";            Category = "Maintenance"; Desc = "Safely Prune node_modules & pycache to clean c:\src and d:\src" }
-    "21" = @{ Action = "credits";          Category = "Maintenance"; Desc = "Check API Credit Balances for OpenAI, Gemini & OpenRouter" }
-    "22" = @{ Action = "setup";            Category = "Maintenance"; Desc = "Verify & Install Python/Node Dependencies" }
-    "23" = @{ Action = "help";             Category = "Maintenance"; Desc = "Display Reference Guide & Help" }
-    "24" = @{ Action = "clear";            Category = "Maintenance"; Desc = "Reset / Clear Console Screen" }
+    "11" = @{ Action = "open-urls";        Category = "Maintenance"; Desc = "Open Active Web Dashboards in Browser" }
+    "12" = @{ Action = "healthz";          Category = "Maintenance"; Desc = "Run Automated Health Check on Running Services" }
+    "13" = @{ Action = "skillguard-scan";  Category = "Maintenance"; Desc = "Scan Discovered Global & Project Skills" }
+    "14" = @{ Action = "skillguard-check"; Category = "Maintenance"; Desc = "Check Skill Conflicts & Predict Problems" }
+    "15" = @{ Action = "skillguard-ui";    Category = "Maintenance"; Desc = "Launch SkillGuard Web Dashboard (:8765)" }
+    "16" = @{ Action = "ingest";           Category = "Maintenance"; Desc = "Run Document Ingestion Pipeline" }
+    "17" = @{ Action = "clean";            Category = "Maintenance"; Desc = "Safely Prune node_modules & pycache to clean c:\src and d:\src" }
+    "18" = @{ Action = "credits";          Category = "Maintenance"; Desc = "Check API Credit Balances for OpenAI, Gemini & OpenRouter" }
+    "19" = @{ Action = "clear";            Category = "Maintenance"; Desc = "Reset / Clear Console Screen" }
 }
 
 function Show-Header {
@@ -393,7 +383,6 @@ function Show-Help {
     Write-Host "  mcp, rag-mcp       Start FastMCP Gateway (python -m app.mcp --transport http --host 127.0.0.1 --port 8000)"
     Write-Host "  mcp-ui, inspector  Start FastMCP Inspector / Evaluate UI (local web testing)"
     Write-Host "  mcp-eval-ui        Start FastMCP Evaluate UI (alias for mcp-ui)"
-    Write-Host "  test, rag-test     Run pytest test suite (accepts pytest args, e.g. -k rbac)"
     Write-Host "  ingest, rag-ingest Run data ingestion pipeline (python scripts/ingest.py)"
 
     Write-Host "`nAbyssium Studio (abyssium-studio):" -ForegroundColor Green
@@ -405,13 +394,9 @@ function Show-Help {
     Write-Host "  ollama             Run local DeepSeek model (deepseek-r1:8b --verbose)"
 
     Write-Host "`nWorkspace Maintenance:" -ForegroundColor Green
-    Write-Host "  stop-ports, kill-ports Shut down active processes on labeled 4-digit ports (from option 5)"
-    Write-Host "  activate           Show Python venv activation command"
     Write-Host "  clean              Safely prune node_modules & pycache to clean c:\src and d:\src (excludes .venv)"
-    Write-Host "  setup              Verify & install dependencies for Python and Node projects"
     Write-Host "  credits            Check API credit balances for OpenAI, Gemini, and OpenRouter"
     Write-Host "  c, clear, cls, reset Reset / clear the console screen"
-    Write-Host "  help, ?            Display this reference guide`n"
 }
 
 function Start-MenuLoop {
@@ -735,20 +720,6 @@ function Invoke-WorkspaceAction {
         }
     }
 
-    { $_ -in "rag-test", "test" } {
-        Show-Header "Running Pytest Test Suite" "Green"
-        Push-Location "$WorkspaceRoot\enterprise-rag-pgvector-rbac"
-        try {
-            if ($ExtraArgs) {
-                & $PythonCmd -m pytest @ExtraArgs
-            } else {
-                & $PythonCmd -m pytest -v
-            }
-        } finally {
-            Pop-Location
-        }
-    }
-
     { $_ -in "rag-ingest", "ingest" } {
         Show-Header "Executing Document Ingestion Pipeline" "Green"
         Push-Location "$WorkspaceRoot\enterprise-rag-pgvector-rbac"
@@ -983,20 +954,6 @@ function Invoke-WorkspaceAction {
             } else {
                 ollama run deepseek-r1:8b --verbose
             }
-        }
-    }
-
-    # -------------------------------------------------------------
-    # Environment Activation Helper
-    # -------------------------------------------------------------
-    "activate" {
-        $pocActivate = Join-Path $ScriptDir "activate.ps1"
-        if (Test-Path $VenvActivate) {
-            Write-Host "To activate the virtual environment in your current shell, execute:" -ForegroundColor Green
-            Write-Host "  & `"$VenvActivate`"" -ForegroundColor Cyan
-            Write-Host "Or invoke: . `"$pocActivate`"" -ForegroundColor Yellow
-        } else {
-            Write-Host "Virtual environment not found at $VenvActivate" -ForegroundColor Red
         }
     }
 
@@ -1353,61 +1310,6 @@ function Invoke-WorkspaceAction {
         }
 
         Write-Host ""
-    }
-
-    # -------------------------------------------------------------
-    # Environment Setup
-    # -------------------------------------------------------------
-    "setup" {
-        Show-Header "Setting up Workspace Environment" "Green"
-
-        # 1. Python Venv Verification
-        if (-not (Test-Path $VenvPython)) {
-            Write-Host "Creating Python virtual environment in .venv..." -ForegroundColor Yellow
-            python -m venv (Join-Path $WorkspaceRoot ".venv")
-        }
-        # Verify the venv python actually runs; fall back to system python if it doesn't.
-        if (-not (Test-Path $VenvPython)) {
-            Write-Host "[WARN] Venv python not found at $VenvPython; falling back to system python." -ForegroundColor Yellow
-            $PythonCmd = "python"
-        } else {
-            $pyCheck = & $VenvPython --version 2>$null
-            if (-not $pyCheck) {
-                Write-Host "[WARN] Venv python at $VenvPython is not executable; falling back to system python." -ForegroundColor Yellow
-                $PythonCmd = "python"
-            } else {
-                $PythonCmd = $VenvPython
-                Write-Host "[OK] Python venv ready: $VenvPython ($pyCheck)" -ForegroundColor Green
-            }
-        }
-
-        # 2. Enterprise RAG Dependencies
-        $reqFile = Join-Path $WorkspaceRoot "enterprise-rag-pgvector-rbac\requirements.txt"
-        if (Test-Path $reqFile) {
-            Write-Host "Installing/updating Python dependencies from requirements.txt..." -ForegroundColor Cyan
-            & $PythonCmd -m pip install --upgrade pip
-            & $PythonCmd -m pip install -r $reqFile
-            Write-Host "[OK] Python requirements installed." -ForegroundColor Green
-        }
-
-        # 3. Abyssium Studio Dependencies
-        $studioPkg = Join-Path $WorkspaceRoot "abyssium-studio\package.json"
-        $studioModules = Join-Path $WorkspaceRoot "abyssium-studio\node_modules"
-        if ((Test-Path $studioPkg) -and (-not (Test-Path $studioModules))) {
-            Write-Host "Installing Abyssium Studio npm packages..." -ForegroundColor Cyan
-            npm --prefix (Join-Path $WorkspaceRoot "abyssium-studio") install
-            Write-Host "[OK] Abyssium Studio packages installed." -ForegroundColor Green
-        }
-
-        # 4. Environment (.env) checks
-        $ragEnv = Join-Path $WorkspaceRoot "enterprise-rag-pgvector-rbac\.env"
-        if (Test-Path $ragEnv) {
-            Write-Host "[OK] Enterprise RAG .env is configured." -ForegroundColor Green
-        } else {
-            Write-Host "[WARN] Enterprise RAG .env is missing: $ragEnv" -ForegroundColor Yellow
-        }
-
-        Write-Host "`nWorkspace environment setup finished!" -ForegroundColor Green
     }
 
     # -------------------------------------------------------------
