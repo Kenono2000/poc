@@ -304,4 +304,50 @@ def test_pytest_plugin_writes_summary_json(tmp_path: Path, monkeypatch: pytest.M
     assert '"failed": 1' in content
     assert '"skipped": 1' in content
     assert '"total": 3' in content
+    assert '"pass_rate": 33.3' in content
     assert '"t::fail"' in content
+    assert '"results"' in content
+
+
+def test_render_console_report_outputs_table_and_trace_hint(tmp_path: Path) -> None:
+    from io import StringIO
+
+    from rich.console import Console
+
+    from uitest.reporting.summary import TestResult, render_console_report
+
+    summary = RunSummary(
+        passed=1,
+        failed=1,
+        skipped=0,
+        duration_seconds=4.5,
+        failed_tests=["tests/specs/chat.yaml::TC-RAG-CHAT-001"],
+        results=[
+            TestResult(
+                nodeid="tests/specs/login.yaml::TC-RAG-DEV-001",
+                spec_id="TC-RAG-DEV-001",
+                name="Dev login",
+                status="PASSED",
+                duration_seconds=1.5,
+            ),
+            TestResult(
+                nodeid="tests/specs/chat.yaml::TC-RAG-CHAT-001",
+                spec_id="TC-RAG-CHAT-001",
+                name="Chat submit",
+                status="FAILED",
+                duration_seconds=3.0,
+                error="AssertionError: stException visible",
+                artifact_dir=str(tmp_path / "chat_fail"),
+            ),
+        ],
+    )
+    buf = StringIO()
+    console = Console(file=buf, force_terminal=False, width=140)
+    render_console_report(summary, tmp_path / "summary.json", console=console)
+    output = buf.getvalue()
+    assert "Web UI Tester Summary" in output
+    assert "FAILED" in output
+    assert "TC-RAG-DEV-001" in output
+    assert "TC-RAG-CHAT-001" in output
+    assert "AssertionError: stException visible" in output
+    assert "playwright show-trace" in output

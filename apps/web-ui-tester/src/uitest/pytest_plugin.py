@@ -12,9 +12,9 @@ from uitest.config import UITestSettings
 from uitest.core.browser import create_context, launch_browser
 from uitest.dsl.runner import load_spec, run_spec
 from uitest.dsl.schema import TestCaseSpec
-from uitest.fixtures.artifacts import capture_failure_artifacts
+from uitest.fixtures.artifacts import capture_failure_artifacts, sanitize_artifact_name
 from uitest.fixtures.auth import AuthManager
-from uitest.reporting.summary import RunSummary
+from uitest.reporting.summary import RunSummary, TestResult, render_console_report
 
 _SUMMARY_KEY = pytest.StashKey[RunSummary]()
 _START_TIME_KEY = pytest.StashKey[float]()
@@ -113,40 +113,115 @@ def pytest_sessionstart(session: pytest.Session) -> None:
     session.config.stash[_START_TIME_KEY] = time.monotonic()
 
 
+def _extract_error_line(report: pytest.TestReport) -> str:
+    longrepr = getattr(report, "longreprtext", "") or ""
+    if not longrepr:
+        return ""
+    for line in reversed(longrepr.splitlines()):
+        stripped = line.strip()
+        if stripped.startswith("E "):
+            return stripped[2:].strip()
+        if stripped and not stripped.startswith("="):
+            return stripped
+    return ""
+
+
 def pytest_runtest_logreport(report: pytest.TestReport) -> None:
-    """Record per-test outcome into RunSummary."""
+    """Record per-test outcome and metadata into RunSummary."""
     config = getattr(report, "_uitest_config", None)
     if config is None:
         return
     summary = config.stash.get(_SUMMARY_KEY, None)
     if summary is None:
         return
+
+    meta = getattr(report, "_uitest_meta", {}) or {}
+    duration = round(float(getattr(report, "duration", 0.0)), 3)
+
     if report.when == "call":
         if report.passed:
             summary.passed += 1
+            summary.results.append(
+                TestResult(
+                    nodeid=report.nodeid,
+                    status="PASSED",
+                    duration_seconds=duration,
+                    spec_id=meta.get("spec_id", ""),
+                    name=meta.get("name", ""),
+                )
+            )
         elif report.failed:
             summary.failed += 1
             summary.failed_tests.append(report.nodeid)
+            summary.results.append(
+                TestResult(
+                    nodeid=report.nodeid,
+                    status="FAILED",
+                    duration_seconds=duration,
+                    spec_id=meta.get("spec_id", ""),
+                    name=meta.get("name", ""),
+                    error=_extract_error_line(report),
+                    artifact_dir=meta.get("artifact_dir", ""),
+                )
+            )
         elif report.skipped:
             summary.skipped += 1
+            summary.results.append(
+                TestResult(
+                    nodeid=report.nodeid,
+                    status="SKIPPED",
+                    duration_seconds=duration,
+                    spec_id=meta.get("spec_id", ""),
+                    name=meta.get("name", ""),
+                )
+            )
     elif report.when == "setup":
         if report.failed:
             summary.failed += 1
             summary.failed_tests.append(report.nodeid)
+            summary.results.append(
+                TestResult(
+                    nodeid=report.nodeid,
+                    status="FAILED",
+                    duration_seconds=duration,
+                    spec_id=meta.get("spec_id", ""),
+                    name=meta.get("name", ""),
+                    error=_extract_error_line(report),
+                )
+            )
         elif report.skipped:
             summary.skipped += 1
+            summary.results.append(
+                TestResult(
+                    nodeid=report.nodeid,
+                    status="SKIPPED",
+                    duration_seconds=duration,
+                    spec_id=meta.get("spec_id", ""),
+                    name=meta.get("name", ""),
+                )
+            )
 
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[Any]) -> Any:
-    """Attach pytest config to TestReport so logreport can update the session stash."""
+    """Attach pytest config and YAML spec metadata to TestReport."""
     outcome = yield
     report = outcome.get_result()
     report._uitest_config = item.config
+    spec = getattr(item, "spec", None)
+    artifact_dir = ""
+    if report.failed and report.when == "call":
+        settings = UITestSettings()
+        artifact_dir = str(settings.artifacts_dir / sanitize_artifact_name(item.nodeid))
+    report._uitest_meta = {
+        "spec_id": getattr(spec, "id", ""),
+        "name": getattr(spec, "name", ""),
+        "artifact_dir": artifact_dir,
+    }
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
-    """Write artifacts/summary.json automatically when a pytest session finishes."""
+    """Write artifacts/summary.json and print a Rich console report on exit."""
     summary = session.config.stash.get(_SUMMARY_KEY, None)
     start_time = session.config.stash.get(_START_TIME_KEY, None)
     if summary is None:
@@ -156,10 +231,4 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     settings = UITestSettings()
     summary_path = settings.artifacts_dir / "summary.json"
     summary.write_json(summary_path)
-    terminal = session.config.pluginmanager.get_plugin("terminalreporter")
-    if terminal is not None:
-        terminal.write_line(
-            f"[uitest] summary written to {summary_path} "
-            f"(passed={summary.passed}, failed={summary.failed}, skipped={summary.skipped}, "
-            f"total={summary.total}, duration={summary.duration_seconds}s)"
-        )
+    render_console_report(summary, summary_path)

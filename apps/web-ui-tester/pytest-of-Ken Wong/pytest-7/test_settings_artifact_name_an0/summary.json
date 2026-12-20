@@ -6,5 +6,7 @@
   "failed_tests": [
     "TC-2"
   ],
-  "total": 4
+  "results": [],
+  "total": 4,
+  "pass_rate": 75.0
 }

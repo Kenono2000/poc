@@ -1,82 +1,244 @@
 # 🛡️ Web UI Tester
 Dual-mode Python Web UI automated testing tool powered by Playwright, pytest, Pydantic v2, and declarative YAML specs.
-**Navigation:** [1. Architecture](#1-architecture) | [2. Modules](#2-modules) | [3. Quick Start](#3-quick-start) | [4. CLI Commands](#4-cli-commands) | [5. Authentication](#5-authentication) | [6. Verification](#6-verification)
+**Navigation:** [1. Architecture](#1-architecture) | [2. Modules and Layout](#2-modules-and-layout) | [3. Test Case Specification](#3-test-case-specification) | [4. Authentication Strategy](#4-authentication-strategy) | [5. Configuration and Settings](#5-configuration-and-settings) | [6. Quick Start and Live Testing](#6-quick-start-and-live-testing) | [7. CLI Commands and Built-in Specs](#7-cli-commands-and-built-in-specs) | [8. Recording New UI Test Cases](#8-recording-new-ui-test-cases) | [9. Reporting Status and Artifacts](#9-reporting-status-and-artifacts) | [10. Reliability Lessons and Verification](#10-reliability-lessons-and-verification)
 ## 1. Architecture
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 15, 'rankSpacing': 25, 'padding': 8}}}%%
 flowchart TB
     subgraph S1 ["1. Authoring and Config"]
-        direction LR
+        direction TB
         CLI["CLI (uitest)"]
-        Specs["YAML Specs (tests/specs/)"]
-        POM["Python POM (pages/)"]
-        Cfg["UITestSettings (Pydantic)"]
+        Specs["YAML Specs<br/>(tests/specs/)"]
+        POM["Python POM<br/>(pages/)"]
+        Cfg["Config Loader<br/>(UITestSettings)"]
     end
     subgraph S2 ["2. Execution Engine"]
-        direction LR
-        DSL["Schema and Runner (dsl/)"]
-        Plugin["pytest Collector (pytest_plugin.py)"]
-        Auth["AuthManager (storage_state)"]
+        direction TB
+        Parser["DSL Schema and<br/>Runner (Pydantic)"]
+        Plugin["pytest Collector<br/>(pytest_plugin.py)"]
+        Auth["AuthManager<br/>(storage_state)"]
     end
-    subgraph S3 ["3. Driver and Artifacts"]
-        direction LR
-        PW["Playwright BrowserContext"]
-        Assert["Web-First Assertions"]
-        Art["Failure Artifacts (Trace / PNG)"]
+    subgraph S3 ["3. Driver and Checks"]
+        direction TB
+        PW["Playwright Context<br/>(Chromium / Firefox)"]
+        Assert["Web-First Assertions<br/>(Auto-wait)"]
+        Hooks["Failure Hooks<br/>(Trace / PNG)"]
+    end
+    subgraph S4 ["4. Reporting and CI"]
+        direction TB
+        Summary["artifacts/summary.json<br/>(RunSummary)"]
+        Reports["HTML and JUnit<br/>Reports"]
+        Gate["CI Gate<br/>(Exit Code 0 or 1)"]
     end
     CLI --> Cfg --> Plugin
-    Specs --> DSL --> Plugin
+    Specs --> Parser --> Plugin
     POM --> Plugin
     Auth --> PW
-    Plugin --> PW --> Assert -->|"On failure"| Art
+    Plugin --> PW --> Assert
+    Assert -->|"On failure"| Hooks
+    Plugin --> Summary --> Reports --> Gate
     classDef layer fill:#0f1623,stroke:#06b6d4,color:#e2e8f0
-    class CLI,Specs,POM,Cfg,DSL,Plugin,Auth,PW,Assert,Art layer
+    class CLI,Specs,POM,Cfg,Parser,Plugin,Auth,PW,Assert,Hooks,Summary,Reports,Gate layer
 ```
-## 2. Modules
+| Layer | Recommended Technology | Rationale |
+| :--- | :--- | :--- |
+| Browser Automation | `playwright` (sync API) | Built-in auto-waiting, network interception, trace viewer, multi-browser support, and isolated `BrowserContext` per test. |
+| Test Runner | `pytest` | Fixtures, parameterization, markers, plugin hooks, and native CI exit codes. |
+| Parallelism | `pytest-xdist` | Multi-worker execution (`-n auto`) and CI sharding. |
+| Config and Validation | `pydantic` v2 + `pydantic-settings` | Strict schema validation (`extra="forbid"`) for settings and YAML test specs. |
+| CLI Wrapper | `typer` + `rich` | Friendly commands (`validate`, `list`, `run`, `clear-auth`) delegating execution to pytest. |
+| Reporting | `pytest-html` + `RunSummary` + Playwright Trace Viewer | Human-readable reports, machine-readable `summary.json`, and interactive DOM/network replay on failure. |
+| Tooling | `uv` + `ruff` | Reproducible environments and strict `E,W,F,I,B,S` lint checks. |
+## 2. Modules and Layout
 | Path | Responsibility |
 | :--- | :--- |
-| `src/uitest/config.py` | Typed `UITestSettings` loaded from `UITEST_*` env vars and `.env`. |
-| `src/uitest/core/locators.py` | Accessibility-first locator resolver (`role`, `label`, `placeholder`, `testid`, `text`, `css`, `xpath`). |
-| `src/uitest/core/browser.py` | Browser launch and isolated `BrowserContext` factory with `storage_state` support. |
+| `pyproject.toml` | Package metadata, dependencies, `uitest` CLI script, pytest markers, and ruff rules. |
+| `.env.example` / `.env` | Environment settings template and local overrides (never commit `.env`). |
+| `src/uitest/config.py` | Typed `UITestSettings` (`UITEST_*` env vars) and `runtime_env()` merging `.env` + defaults + `os.environ`. |
+| `src/uitest/core/locators.py` | Accessibility-first locator resolver (`role`, `label`, `placeholder`, `testid`, `text`, `css`, `xpath`) with `nth` support. |
+| `src/uitest/core/browser.py` | Browser launch and isolated `BrowserContext` factory with `storage_state`, `extra_http_headers`, and `http_credentials`. |
 | `src/uitest/core/actions.py` | Wrapped UI actions (`goto`, `click`, `fill`, `select`, `check`, `uncheck`, `press`, `wait_for`, `wait_for_url`). |
 | `src/uitest/core/assertions.py` | Web-first auto-waiting assertions (`url_contains`, `visible`, `hidden`, `text_visible`, `value_equals`, `count`). |
-| `src/uitest/dsl/schema.py` | Strict Pydantic v2 spec models (`extra="forbid"`) and `${ENV}` / `${params.key}` interpolation. |
-| `src/uitest/dsl/runner.py` | YAML spec discovery, validation, and execution against a Playwright `Page`. |
-| `src/uitest/fixtures/auth.py` | `AuthManager` caching per-role `storage_state.<role>.json` files with TTL expiry. |
-| `src/uitest/fixtures/artifacts.py` | Failure capture helpers for full-page PNGs, trace zips, and console errors. |
-| `src/uitest/pytest_plugin.py` | `pytest_collect_file` hook discovering `*.yaml` / `*.yml` under `specs/` and auto-writing `artifacts/summary.json`. |
-| `src/uitest/reporting/summary.py` | Lightweight `RunSummary` JSON writer for CI pipelines. |
+| `src/uitest/dsl/schema.py` | Strict Pydantic v2 models (`LocatorSpec`, `StepSpec`, `AssertionSpec`, `PreconditionSpec`, `TestCaseSpec`) and `${VAR}` / `${params.key}` interpolation. |
+| `src/uitest/dsl/runner.py` | YAML spec discovery, validation, placeholder interpolation (including `locator.value` and `locator.name`), and execution. |
+| `src/uitest/fixtures/auth.py` | `AuthManager` caching per-role `storage_state.<role>.json` files with TTL expiry and `clear()`. |
+| `src/uitest/fixtures/artifacts.py` | Failure capture helpers for full-page `failure.png`, `trace.zip`, and `console_errors.txt`. |
+| `src/uitest/pytest_plugin.py` | `pytest_collect_file` hook discovering `*.yaml`/`*.yml` under `specs/`, pause support, and automatic `artifacts/summary.json` hooks. |
+| `src/uitest/reporting/summary.py` | `RunSummary` + `TestResult` JSON writer and Rich console report renderer (panel, table, trace hints). |
 | `src/uitest/cli.py` | Typer CLI (`validate`, `list`, `run`, `clear-auth`). |
 | `pages/` | Example Page Object Model (`BasePage`, `LoginPage`). |
-| `tests/demo_app.py` | Minimal stdlib HTTP server (`/login`, `/dashboard`) for live browser testing. |
-| `tests/specs/example_login.yaml` | Sample declarative login test specification. |
-| `tests/specs/enterprise_rag_dev_login.yaml` | Live UI spec for `enterprise-rag-pgvector-rbac` Dev Simulator (`REQUIRE_GOOGLE_AUTH=false`). |
-| `tests/specs/enterprise_rag_chat_submit.yaml` | Live UI spec that logs in via Dev Simulator and submits a chat question (`stChatInputTextArea`). |
-| `tests/specs/enterprise_rag_oauth_gate.yaml` | Live UI spec for `enterprise-rag-pgvector-rbac` Google OAuth login gate (`REQUIRE_GOOGLE_AUTH=true`). |
-## 3. Quick Start
+| `tests/demo_app.py` | Minimal stdlib HTTP server (`/login`, `/dashboard`) for zero-dependency live browser smoke tests. |
+| `tests/run_rag_e2e.ps1` | Unattended runner: starts Streamlit Dev Simulator, waits for `/_stcore/health`, runs `rag and dev-auth` specs headless, and stops Streamlit. |
+| `tests/specs/` | Declarative YAML UI test specifications. |
+| `tests/test_schema_and_dsl.py` | Offline unit tests for schema validation, interpolation, locators, runner dispatch, auth TTL, and summary plugin hooks. |
+## 3. Test Case Specification
+Every UI test case is structured into four canonical parts: **Metadata** (`id`, `name`, `tags`, `timeout_ms`), **Preconditions** (`base_url`, `auth` role, `params`), **Steps** (ordered actions), and **Assertions** (expected outcomes).
+| Authoring Mode | Best For | Key Tradeoff |
+| :--- | :--- | :--- |
+| Declarative YAML (`tests/specs/*.yaml`) | Smoke tests, mixed dev/QA teams, AI-generated specs | Strict Pydantic schema validation before execution; easy to diff in Git. |
+| Python Page Object Model (`pages/` + `tests/test_*.py`) | Complex flows, loops, API setup/teardown | Full IDE autocomplete and debugging; no DSL parser overhead. |
+| BDD / Gherkin (`pytest-bdd`) | Business/product stakeholder collaboration | Optional plain-English layer over the same Playwright runner. |
+
+| Priority | `by` Strategy | YAML Example | Stability |
+| :--- | :--- | :--- | :--- |
+| 1 | `role` | `{ by: role, value: button, name: "Sign in", exact: true }` | Highest (matches accessibility tree) |
+| 2 | `label` | `{ by: label, value: "Email" }` | High (watch for tooltip `aria-label` duplicates in Streamlit) |
+| 3 | `placeholder` | `{ by: placeholder, value: "e.g. security_auditor" }` | High for optional inputs |
+| 4 | `testid` | `{ by: testid, value: "stChatInputTextArea" }` | High (explicit UI contract) |
+| 5 | `text` | `{ by: text, value: "Response Streaming", nth: -1 }` | Medium (use `nth: -1` for latest repeated element) |
+| 6 | `css` / `xpath` | `{ by: css, value: "#submit" }` | Lowest (last resort only) |
+```yaml
+id: TC-AUTH-001
+name: Successful user login
+tags: [smoke, auth]
+preconditions:
+  base_url: "${UITEST_BASE_URL}"
+  auth: anonymous
+timeout_ms: 10000
+params:
+  - { email: "alice@example.com", expected_name: "Alice" }
+steps:
+  - { action: goto, value: /login }
+  - { action: fill, locator: { by: label, value: Email }, value: "${params.email}" }
+  - { action: fill, locator: { by: label, value: Password }, value: "${TEST_PASSWORD}" }
+  - { action: click, locator: { by: role, value: button, name: Sign in } }
+assertions:
+  - { type: url_contains, value: /dashboard }
+  - { type: text_visible, locator: { by: testid, value: welcome-banner }, value: "Welcome, ${params.expected_name}" }
+```
+Placeholder rules: `${ENV_VAR}` resolves from OS env vars, `.env`, or `UITEST_BASE_URL` default; `${params.key}` resolves from each entry in `params` (works in `step.value`, `assertion.value`, `locator.value`, and `locator.name`).
+## 4. Authentication Strategy
+```mermaid
+%%{init: {'flowchart': {'nodeSpacing': 15, 'rankSpacing': 25, 'padding': 8}}}%%
+flowchart TB
+    subgraph S1 ["1. Setup Phase (Once per Role)"]
+        direction TB
+        Env["CI Secrets / .env"] --> Auth["AuthManager<br/>(API or UI Login)"]
+        Auth --> State["storage_state.&lt;role&gt;.json<br/>(Cookies + localStorage)"]
+    end
+    subgraph S2 ["2. Test Execution (Per Test)"]
+        direction TB
+        T1["Test 1 (admin)"] --> C1["Fresh BrowserContext<br/>with admin state"]
+        T2["Test 2 (viewer)"] --> C2["Fresh BrowserContext<br/>with viewer state"]
+        T3["Test 3 (login)"] --> C3["Fresh BrowserContext<br/>(anonymous)"]
+    end
+    State --> C1
+    State --> C2
+    classDef box fill:#0f1623,stroke:#06b6d4,color:#e2e8f0
+    class Env,Auth,State,T1,T2,T3,C1,C2,C3 box
+```
+| Auth Method | Recommended Pattern |
+| :--- | :--- |
+| Form / Session Cookie | Authenticate once per role via API (`POST /api/login`) or one UI login, save `context.storage_state(path=...)`, and reuse across fresh `BrowserContext`s. |
+| JWT / Bearer Token | Fetch token via API and inject via `extra_http_headers` or `page.add_init_script()` into `localStorage`. |
+| HTTP Basic Auth | Pass `http_credentials={"username": ..., "password": ...}` to `create_context()`. |
+| OAuth 2.0 / SSO / Google | Never automate third-party login UIs in CI (CAPTCHAs/breakage). Test the OAuth gate anonymously (`TC-RAG-OAUTH-001`) or use a dev simulator override (`REQUIRE_GOOGLE_AUTH=false`). |
+| MFA / 2FA | Use non-MFA test-env service accounts or generate TOTP codes with `pyotp`. |
+
+Security rules: never commit `artifacts/auth/` or `storage_state*.json`; keep dedicated `auth: anonymous` login tests; refresh expired state via `UITEST_AUTH_TTL_SECONDS`; assign separate test accounts per parallel worker if tests mutate profile or log out.
+## 5. Configuration and Settings
+Precedence order: **OS environment variables** > **`.env`** > defaults in `src/uitest/config.py`.
+```dotenv
+# Core target and browser
+UITEST_BASE_URL=http://localhost:3000
+RAG_UI_URL=http://localhost:8501
+UITEST_BROWSER=chromium          # chromium | firefox | webkit
+UITEST_HEADLESS=false            # true for CI, false to watch live
+UITEST_TIMEOUT_MS=10000
+UITEST_SLOW_MO_MS=400            # ms delay between actions (0 for fast)
+UITEST_PAUSE_SECONDS=10          # keep headed browser open before closing (0 in CI)
+# Artifacts and auth cache
+UITEST_TRACE_ON_FAILURE=true
+UITEST_SCREENSHOT_ON_FAILURE=true
+UITEST_AUTH_TTL_SECONDS=3600
+UITEST_ARTIFACTS_DIR=artifacts
+UITEST_AUTH_DIR=artifacts/auth
+# Demo app credentials (never commit real secrets)
+TEST_USER=alice@example.com
+TEST_PASSWORD=change-me
+```
+## 6. Quick Start and Live Testing
+One-time setup (run once in `d:\src\poc\apps\web-ui-tester`):
 ```powershell
-cd apps\web-ui-tester
+cd d:\src\poc\apps\web-ui-tester
 uv sync --extra dev
 uv run playwright install chromium
 Copy-Item .env.example .env
-# Terminal 1: start the local demo target
-uv run python tests\demo_app.py
-# Terminal 2: watch the live browser run (slow motion + keep window open 5s)
-$env:UITEST_HEADLESS="false"; $env:UITEST_SLOW_MO_MS="500"; $env:UITEST_PAUSE_SECONDS="5"; uv run uitest run tests/specs
 ```
-`UITestSettings.runtime_env()` automatically loads `.env` values (without overriding existing OS environment variables) and defaults `UITEST_BASE_URL` to `http://localhost:3000`. Note that `tests/specs/example_login.yaml` is a template spec expecting a live app with `/login` at `UITEST_BASE_URL`.
-## 4. CLI Commands
-| Command | Purpose |
+| Option | Step | Terminal | Command |
+| :--- | :--- | :--- | :--- |
+| **A: Local demo app** | 1. Start demo website on `:3000` | Terminal 1 | `cd d:\src\poc\apps\web-ui-tester; uv run python tests\demo_app.py` |
+| **A: Local demo app** | 2. Run login smoke test (`example_login.yaml`) | Terminal 2 | `cd d:\src\poc\apps\web-ui-tester; $env:UITEST_HEADLESS="false"; $env:UITEST_SLOW_MO_MS="400"; $env:UITEST_PAUSE_SECONDS="5"; uv run uitest run tests/specs/example_login.yaml` |
+| **B: Enterprise RAG UI** | 1. Start Streamlit Dev Simulator on `:8501` | Terminal 1 | `cd d:\src\enterprise-rag-pgvector-rbac; $env:REQUIRE_GOOGLE_AUTH="false"; uv run streamlit run streamlit_app.py --server.port 8501 --server.headless true` |
+| **B: Enterprise RAG UI** | 2. Run login + chat E2E test (`enterprise_rag_chat_submit.yaml`) | Terminal 2 | `cd d:\src\poc\apps\web-ui-tester; $env:RAG_UI_URL="http://localhost:8501"; $env:UITEST_HEADLESS="false"; $env:UITEST_SLOW_MO_MS="400"; $env:UITEST_PAUSE_SECONDS="10"; uv run uitest run tests/specs/enterprise_rag_chat_submit.yaml` |
+## 7. CLI Commands and Built-in Specs
+| Task | Command (run inside `d:\src\poc\apps\web-ui-tester`) |
 | :--- | :--- |
-| `uv run uitest validate tests/specs` | Strictly validate YAML test specs against `TestCaseSpec`. |
-| `uv run uitest list tests/specs` | Render a summary table of discovered YAML test specs. |
-| `uv run uitest run tests -m smoke -n auto` | Execute tests with pytest, YAML collector plugin, and parallelism. |
-| `uv run uitest clear-auth --role admin` | Remove cached `storage_state.<role>.json` files. |
-## 5. Authentication
-Tests declare `preconditions.auth: <role>` (default `anonymous`). `AuthManager` caches `artifacts/auth/storage_state.<role>.json` for `UITEST_AUTH_TTL_SECONDS` (default 3600s) so suites authenticate once per role and inject state into fresh isolated `BrowserContext`s per test. Never commit `artifacts/auth/` or `.env`.
-## 6. Verification
+| Lint (Ruff) | `uv run --with ruff python -m ruff check --select E,W,F,I,B,S src pages tests` |
+| Offline unit tests | `uv run pytest tests/test_schema_and_dsl.py -q` |
+| Validate YAML specs | `uv run uitest validate tests/specs` |
+| List YAML specs | `uv run uitest list tests/specs` |
+| Run dev login spec | `uv run uitest run tests/specs/enterprise_rag_dev_login.yaml` |
+| Run chat E2E spec | `uv run uitest run tests/specs/enterprise_rag_chat_submit.yaml` |
+| Run OAuth gate spec | `uv run uitest run tests/specs/enterprise_rag_oauth_gate.yaml` |
+| Run demo login spec | `uv run uitest run tests/specs/example_login.yaml` |
+| Run unattended RAG E2E | `.\tests\run_rag_e2e.ps1` |
+| Run by marker | `uv run uitest run tests/specs -m smoke` |
+| Run in parallel | `uv run uitest run tests/specs -n auto` |
+| Generate HTML report | `uv run uitest run tests/specs --html artifacts/report.html` |
+| Generate JUnit XML | `uv run pytest tests/specs -p uitest.pytest_plugin --junitxml=artifacts/junit.xml` |
+| Inspect failure trace | `uv run playwright show-trace artifacts\<test-name>\trace.zip` |
+| Clear cached auth state | `uv run uitest clear-auth --role admin` (omit `--role` to clear all) |
+
+| Spec File | ID | Markers | Target Requirement |
+| :--- | :--- | :--- | :--- |
+| `tests/specs/example_login.yaml` | `TC-AUTH-001` | `smoke`, `auth` | `tests/demo_app.py` on `:3000` |
+| `tests/specs/enterprise_rag_dev_login.yaml` | `TC-RAG-DEV-001` | `smoke`, `rag`, `dev-auth` | Streamlit on `:8501` (`REQUIRE_GOOGLE_AUTH=false`) |
+| `tests/specs/enterprise_rag_chat_submit.yaml` | `TC-RAG-CHAT-001` | `smoke`, `rag`, `dev-auth` | Streamlit on `:8501` (`REQUIRE_GOOGLE_AUTH=false`, `disciple` role, `gpt-5.4-mini`) |
+| `tests/specs/enterprise_rag_oauth_gate.yaml` | `TC-RAG-OAUTH-001` | `smoke`, `rag`, `oauth-gate` | Streamlit on `:8501` (`REQUIRE_GOOGLE_AUTH=true`) |
+## 8. Recording New UI Test Cases
 ```powershell
-uv run ruff check --select E,W,F,I,B,S src pages tests
-uv run pytest tests/test_schema_and_dsl.py
+uv run playwright codegen http://localhost:8501
+# Optional: save directly to pytest-playwright or load cached auth state
+uv run playwright codegen http://localhost:8501 --target pytest-playwright -o tests\test_recorded.py
+uv run playwright codegen http://localhost:8501 --load-storage artifacts\auth\storage_state.admin.json
 ```
-Inspect failure traces locally with `uv run playwright show-trace artifacts/<test-name>/trace.zip`.
+| Recorded Playwright Call | YAML Spec Equivalent |
+| :--- | :--- |
+| `page.goto("http://localhost:8501/")` | `{ action: goto, value: / }` |
+| `page.get_by_role("textbox", name="Email").fill("a@b.com")` | `{ action: fill, locator: { by: role, value: textbox, name: "Email" }, value: "a@b.com" }` |
+| `page.get_by_role("button", name="Sign in").click()` | `{ action: click, locator: { by: role, value: button, name: "Sign in" } }` |
+| `page.get_by_test_id("stChatInputTextArea").press("Enter")` | `{ action: press, locator: { by: testid, value: stChatInputTextArea }, value: "Enter" }` |
+| `expect(page.get_by_text("Done")).to_be_visible()` | `{ type: visible, locator: { by: text, value: "Done" } }` |
+
+Validate and execute any newly recorded spec with `uv run uitest validate tests/specs/<name>.yaml` and `uv run uitest run tests/specs/<name>.yaml`.
+## 9. Reporting Status and Artifacts
+Each YAML spec executes as a `YAMLSpecItem` inside pytest: **PASS (`.`)** when all steps and assertions succeed within `timeout_ms`, **FAIL (`F`)** on any timeout, strict-mode error, missing env/auth, or assertion failure, and **SKIP (`s`)** when excluded by marker or `skip`.
+| Output | When Created | Path | Purpose |
+| :--- | :--- | :--- | :--- |
+| Terminal summary | Every run | stdout | Rich summary panel (`PASS`/`FAIL`, pass rate, duration), per-test table, concise error line, and `show-trace` hint. |
+| Exit code | Every run | process | `0` = all passed, `1` = any failed (CI gate). |
+| `summary.json` | Every run (auto) | `artifacts/summary.json` | `passed`, `failed`, `skipped`, `total`, `duration_seconds`, `failed_tests` via `pytest_sessionfinish`. |
+| HTML report | `--html` flag | `artifacts/report.html` | Self-contained shareable report (`pytest-html`). |
+| JUnit XML | `--junitxml` flag | `artifacts/junit.xml` | Standard CI test result XML. |
+| Failure screenshot | On failure (auto) | `artifacts/<test-name>/failure.png` | Full-page screenshot at failure time. |
+| Playwright trace | On failure (auto) | `artifacts/<test-name>/trace.zip` | Interactive DOM, console, and network timeline. |
+| Console errors | On failure (if any) | `artifacts/<test-name>/console_errors.txt` | Browser console errors and uncaught `pageerror` messages. |
+## 10. Reliability Lessons and Verification
+| Issue Encountered | Root Cause | Solution Applied |
+| :--- | :--- | :--- |
+| `KeyError: 'UITEST_BASE_URL'` | `interpolate_value()` only read `os.environ`. | Added `UITestSettings.runtime_env()` merging `.env` + settings defaults + `os.environ`. |
+| `get_by_label` strict-mode violation (2 elements) | Streamlit `help="..."` adds a button with `aria-label="Help for ..."`. | Use `{ by: role, value: textbox, name: "..." }`. |
+| Duplicate email text strict-mode violation | Streamlit renders email as both sidebar link and alert `<code>`. | Use `{ by: role, value: link, name: "..." }`. |
+| Duplicate button strict-mode violation | `"🗑️ Clear"` matched both `"🗑️ Clear Chat History"` and `"🗑️ Clear"`. | Add `exact: true` to the `role` locator. |
+| Repeated chat question strict-mode violation | Persisted checkpoint history keeps prior identical `<p>` prompts. | Added `nth` support (`nth: -1` targets `.last`) and click `🗑️ Clear` before submitting. |
+| RBAC denial on biblical wisdom prompt | Dev Simulator defaults to `engineer`, not `disciple`. | Fill `➕ Add Custom Role (Optional)` with `disciple` before entering workspace. |
+| False pass when LLM errored | Only asserting prompt visibility missed runtime errors. | Assert `"Response Streaming"` visible and `stException`, `stAlertContentError`, `"Access Denied / Not Found"`, `"Token Quota Exceeded / Turn-Off Active"`, and `"No authorized documentation found"` hidden. |
+| Deprecated model caught live (`404 gpt-5-mini`) | `enterprise-rag-pgvector-rbac` defaulted to deprecated `gpt-5-mini`. | Updated `app/config.py`, `app/db/llm.py`, `app/db/manager.py`, `streamlit_app.py`, and tests to `gpt-5.4-mini`. |
+| Browser closed too fast for visual inspection | Playwright closes immediately after the last assertion. | Added `UITEST_PAUSE_SECONDS` (active only when `UITEST_HEADLESS=false`). |
+```powershell
+uv run --with ruff python -m ruff check --select E,W,F,I,B,S src pages tests
+uv run pytest tests/test_schema_and_dsl.py -q
+uv run uitest validate tests/specs
+```
+Current baseline: Ruff **All checks passed**, offline unit tests **10 passed**, and all 4 YAML specs validate cleanly.
