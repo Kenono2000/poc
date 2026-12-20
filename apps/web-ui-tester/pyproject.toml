@@ -38,6 +38,9 @@ markers = [
     "smoke: fast critical-path UI tests",
     "regression: full regression suite",
     "auth: authentication and session tests",
+    "rag: enterprise-rag-pgvector-rbac UI tests",
+    "dev-auth: dev simulator authentication tests",
+    "oauth-gate: Google OAuth login gate tests",
 ]
 
 [tool.ruff]

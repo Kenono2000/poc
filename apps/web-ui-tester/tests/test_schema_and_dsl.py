@@ -106,7 +106,7 @@ def test_load_example_yaml_spec() -> None:
     assert spec.preconditions.auth == "anonymous"
     assert len(spec.steps) == 4
     assert len(spec.assertions) == 2
-    assert discover_specs(spec_path.parent) == [spec_path]
+    assert spec_path in discover_specs(spec_path.parent)
 
 
 def test_schema_rejects_unknown_fields_and_missing_locator() -> None:
@@ -240,3 +240,68 @@ def test_runtime_env_merges_dotenv_and_defaults(tmp_path: Path, monkeypatch: pyt
     assert merged["UITEST_BASE_URL"] == "http://localhost:4000"
     assert merged["TEST_PASSWORD"] == "from-dotenv"
     assert merged["CUSTOM_FLAG"] == "from-os"
+
+
+def test_run_spec_interpolates_locator_placeholders() -> None:
+    spec = TestCaseSpec.model_validate(
+        {
+            "id": "TC-INTERP-1",
+            "name": "Interpolate locator value and name",
+            "steps": [
+                {"action": "wait_for", "locator": {"by": "text", "value": "${params.msg}"}, "value": "visible"},
+                {"action": "click", "locator": {"by": "role", "value": "button", "name": "${params.btn}"}},
+            ],
+            "assertions": [
+                {"type": "text_visible", "locator": {"by": "text", "value": "${params.msg}"}, "value": "${params.msg}"}
+            ],
+        }
+    )
+    page = FakePage()
+    assertions: list[tuple[Any, ...]] = []
+    run_spec(
+        page,
+        spec,
+        default_base_url="http://localhost:8501",
+        params={"msg": "Hello world", "btn": "Submit"},
+        expect_fn=lambda target: FakeExpectTarget(target, assertions),
+    )
+    assert page.calls[0] == ("wait_for", "text:Hello world:exact=False", "visible", 10000)
+    assert page.calls[1] == ("click", "role:button:{'name': 'Submit'}", 10000)
+    assert assertions[0] == ("to_contain_text", "text:Hello world:exact=False", "Hello world", 10000)
+
+
+def test_pytest_plugin_writes_summary_json(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from uitest import pytest_plugin
+
+    monkeypatch.setenv("UITEST_ARTIFACTS_DIR", str(tmp_path / "artifacts"))
+    stash = pytest.Stash()
+    config = SimpleNamespace(stash=stash, pluginmanager=SimpleNamespace(get_plugin=lambda _name: None))
+    session = SimpleNamespace(config=config)
+
+    pytest_plugin.pytest_sessionstart(session)  # type: ignore[arg-type]
+
+    pass_report = SimpleNamespace(
+        when="call", passed=True, failed=False, skipped=False, nodeid="t::pass", _uitest_config=config
+    )
+    fail_report = SimpleNamespace(
+        when="call", passed=False, failed=True, skipped=False, nodeid="t::fail", _uitest_config=config
+    )
+    skip_report = SimpleNamespace(
+        when="setup", passed=False, failed=False, skipped=True, nodeid="t::skip", _uitest_config=config
+    )
+
+    pytest_plugin.pytest_runtest_logreport(pass_report)  # type: ignore[arg-type]
+    pytest_plugin.pytest_runtest_logreport(fail_report)  # type: ignore[arg-type]
+    pytest_plugin.pytest_runtest_logreport(skip_report)  # type: ignore[arg-type]
+    pytest_plugin.pytest_sessionfinish(session, 1)  # type: ignore[arg-type]
+
+    summary_file = tmp_path / "artifacts" / "summary.json"
+    assert summary_file.exists()
+    content = summary_file.read_text(encoding="utf-8")
+    assert '"passed": 1' in content
+    assert '"failed": 1' in content
+    assert '"skipped": 1' in content
+    assert '"total": 3' in content
+    assert '"t::fail"' in content

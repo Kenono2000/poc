@@ -1,0 +1,68 @@
+id: TC-RAG-CHAT-001
+name: Enterprise RAG login, submit chat question, and verify answer
+tags: [smoke, rag, dev-auth]
+preconditions:
+  base_url: "${RAG_UI_URL}"
+  auth: anonymous
+timeout_ms: 60000
+params:
+  - email: "qa-tester@enterprise.internal"
+    role: "disciple"
+    question: "What does the Bible say about wisdom?"
+steps:
+  - action: goto
+    value: /
+  - action: wait_for
+    locator: { by: text, value: "DEVELOPMENT ADVISORY SIMULATOR" }
+    value: visible
+  - action: fill
+    locator: { by: role, value: textbox, name: "👤 Test User Identity (Email)" }
+    value: "${params.email}"
+  - action: fill
+    locator: { by: placeholder, value: "e.g. security_auditor" }
+    value: "${params.role}"
+  - action: click
+    locator: { by: role, value: button, name: "🚀 Enter Knowledge Workspace" }
+  - action: wait_for
+    locator: { by: role, value: button, name: "Sign out" }
+    value: visible
+  - action: wait_for
+    locator: { by: testid, value: stChatInputTextArea }
+    value: visible
+  - action: click
+    locator: { by: role, value: button, name: "🗑️ Clear", exact: true }
+  - action: wait_for
+    locator: { by: testid, value: stChatInputTextArea }
+    value: visible
+  - action: fill
+    locator: { by: testid, value: stChatInputTextArea }
+    value: "${params.question}"
+  - action: press
+    locator: { by: testid, value: stChatInputTextArea }
+    value: "Enter"
+  - action: wait_for
+    locator: { by: text, value: "${params.question}", nth: -1 }
+    value: visible
+  - action: wait_for
+    locator: { by: text, value: "Querying knowledge base..." }
+    value: hidden
+assertions:
+  - type: visible
+    locator: { by: role, value: button, name: "Sign out" }
+  - type: text_visible
+    locator: { by: text, value: "${params.question}", nth: -1 }
+    value: "${params.question}"
+  - type: visible
+    locator: { by: text, value: "Response Streaming", nth: -1 }
+  - type: hidden
+    locator: { by: text, value: "Access Denied / Not Found" }
+  - type: hidden
+    locator: { by: text, value: "Token Quota Exceeded / Turn-Off Active" }
+  - type: hidden
+    locator: { by: text, value: "No authorized documentation found" }
+  - type: hidden
+    locator: { by: testid, value: stException }
+  - type: hidden
+    locator: { by: testid, value: stAlertContentError }
+  - type: visible
+    locator: { by: testid, value: stChatInputTextArea }

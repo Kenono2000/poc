@@ -27,6 +27,7 @@ class UITestSettings(BaseSettings):
     headless: bool = Field(default=True, description="Run browser in headless mode.")
     timeout_ms: int = Field(default=10_000, ge=500, le=120_000, description="Default action/assertion timeout.")
     slow_mo_ms: int = Field(default=0, ge=0, le=5_000, description="Optional delay between actions in ms.")
+    pause_seconds: float = Field(default=0.0, ge=0.0, le=300.0, description="Hold browser open after test finishes.")
     trace_on_failure: bool = Field(default=True, description="Record Playwright trace zip on failure.")
     screenshot_on_failure: bool = Field(default=True, description="Capture full-page screenshot on failure.")
     auth_ttl_seconds: int = Field(default=3_600, ge=60, description="Max age for cached storage_state files.")

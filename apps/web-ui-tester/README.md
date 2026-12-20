@@ -44,13 +44,14 @@ flowchart TB
 | `src/uitest/dsl/runner.py` | YAML spec discovery, validation, and execution against a Playwright `Page`. |
 | `src/uitest/fixtures/auth.py` | `AuthManager` caching per-role `storage_state.<role>.json` files with TTL expiry. |
 | `src/uitest/fixtures/artifacts.py` | Failure capture helpers for full-page PNGs, trace zips, and console errors. |
-| `src/uitest/pytest_plugin.py` | `pytest_collect_file` hook discovering `*.yaml` / `*.yml` under `specs/`. |
+| `src/uitest/pytest_plugin.py` | `pytest_collect_file` hook discovering `*.yaml` / `*.yml` under `specs/` and auto-writing `artifacts/summary.json`. |
 | `src/uitest/reporting/summary.py` | Lightweight `RunSummary` JSON writer for CI pipelines. |
 | `src/uitest/cli.py` | Typer CLI (`validate`, `list`, `run`, `clear-auth`). |
 | `pages/` | Example Page Object Model (`BasePage`, `LoginPage`). |
 | `tests/demo_app.py` | Minimal stdlib HTTP server (`/login`, `/dashboard`) for live browser testing. |
 | `tests/specs/example_login.yaml` | Sample declarative login test specification. |
 | `tests/specs/enterprise_rag_dev_login.yaml` | Live UI spec for `enterprise-rag-pgvector-rbac` Dev Simulator (`REQUIRE_GOOGLE_AUTH=false`). |
+| `tests/specs/enterprise_rag_chat_submit.yaml` | Live UI spec that logs in via Dev Simulator and submits a chat question (`stChatInputTextArea`). |
 | `tests/specs/enterprise_rag_oauth_gate.yaml` | Live UI spec for `enterprise-rag-pgvector-rbac` Google OAuth login gate (`REQUIRE_GOOGLE_AUTH=true`). |
 ## 3. Quick Start
 ```powershell
@@ -60,8 +61,8 @@ uv run playwright install chromium
 Copy-Item .env.example .env
 # Terminal 1: start the local demo target
 uv run python tests\demo_app.py
-# Terminal 2: watch the live browser run (slow motion)
-$env:UITEST_HEADLESS="false"; $env:UITEST_SLOW_MO_MS="500"; uv run uitest run tests/specs
+# Terminal 2: watch the live browser run (slow motion + keep window open 5s)
+$env:UITEST_HEADLESS="false"; $env:UITEST_SLOW_MO_MS="500"; $env:UITEST_PAUSE_SECONDS="5"; uv run uitest run tests/specs
 ```
 `UITestSettings.runtime_env()` automatically loads `.env` values (without overriding existing OS environment variables) and defaults `UITEST_BASE_URL` to `http://localhost:3000`. Note that `tests/specs/example_login.yaml` is a template spec expecting a live app with `/login` at `UITEST_BASE_URL`.
 ## 4. CLI Commands

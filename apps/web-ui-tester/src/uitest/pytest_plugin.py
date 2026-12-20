@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,10 @@ from uitest.dsl.runner import load_spec, run_spec
 from uitest.dsl.schema import TestCaseSpec
 from uitest.fixtures.artifacts import capture_failure_artifacts
 from uitest.fixtures.auth import AuthManager
+from uitest.reporting.summary import RunSummary
+
+_SUMMARY_KEY = pytest.StashKey[RunSummary]()
+_START_TIME_KEY = pytest.StashKey[float]()
 
 
 class YAMLSpecItem(pytest.Item):
@@ -74,6 +79,8 @@ class YAMLSpecItem(pytest.Item):
                 )
                 raise
             finally:
+                if settings.pause_seconds > 0 and not settings.headless:
+                    page.wait_for_timeout(int(settings.pause_seconds * 1000))
                 if not failed and settings.trace_on_failure:
                     context.tracing.stop()
                 context.close()
@@ -98,3 +105,61 @@ def pytest_collect_file(parent: pytest.Collector, file_path: Path) -> YAMLSpecFi
     if file_path.suffix in {".yaml", ".yml"} and "specs" in file_path.parts:
         return YAMLSpecFile.from_parent(parent, path=file_path)
     return None
+
+
+def pytest_sessionstart(session: pytest.Session) -> None:
+    """Initialize RunSummary tracking on the pytest session config stash."""
+    session.config.stash[_SUMMARY_KEY] = RunSummary()
+    session.config.stash[_START_TIME_KEY] = time.monotonic()
+
+
+def pytest_runtest_logreport(report: pytest.TestReport) -> None:
+    """Record per-test outcome into RunSummary."""
+    config = getattr(report, "_uitest_config", None)
+    if config is None:
+        return
+    summary = config.stash.get(_SUMMARY_KEY, None)
+    if summary is None:
+        return
+    if report.when == "call":
+        if report.passed:
+            summary.passed += 1
+        elif report.failed:
+            summary.failed += 1
+            summary.failed_tests.append(report.nodeid)
+        elif report.skipped:
+            summary.skipped += 1
+    elif report.when == "setup":
+        if report.failed:
+            summary.failed += 1
+            summary.failed_tests.append(report.nodeid)
+        elif report.skipped:
+            summary.skipped += 1
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[Any]) -> Any:
+    """Attach pytest config to TestReport so logreport can update the session stash."""
+    outcome = yield
+    report = outcome.get_result()
+    report._uitest_config = item.config
+
+
+def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
+    """Write artifacts/summary.json automatically when a pytest session finishes."""
+    summary = session.config.stash.get(_SUMMARY_KEY, None)
+    start_time = session.config.stash.get(_START_TIME_KEY, None)
+    if summary is None:
+        return
+    if start_time is not None:
+        summary.duration_seconds = round(time.monotonic() - start_time, 3)
+    settings = UITestSettings()
+    summary_path = settings.artifacts_dir / "summary.json"
+    summary.write_json(summary_path)
+    terminal = session.config.pluginmanager.get_plugin("terminalreporter")
+    if terminal is not None:
+        terminal.write_line(
+            f"[uitest] summary written to {summary_path} "
+            f"(passed={summary.passed}, failed={summary.failed}, skipped={summary.skipped}, "
+            f"total={summary.total}, duration={summary.duration_seconds}s)"
+        )

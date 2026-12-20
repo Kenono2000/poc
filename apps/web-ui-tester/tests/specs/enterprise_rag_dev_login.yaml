@@ -12,7 +12,7 @@ steps:
     locator: { by: text, value: "DEVELOPMENT ADVISORY SIMULATOR" }
     value: visible
   - action: fill
-    locator: { by: label, value: "👤 Test User Identity (Email)" }
+    locator: { by: role, value: textbox, name: "👤 Test User Identity (Email)" }
     value: "qa-tester@enterprise.internal"
   - action: click
     locator: { by: role, value: button, name: "🚀 Enter Knowledge Workspace" }
@@ -26,5 +26,5 @@ assertions:
     locator: { by: text, value: "Application Roles" }
     value: "Application Roles"
   - type: text_visible
-    locator: { by: text, value: "qa-tester@enterprise.internal" }
+    locator: { by: role, value: link, name: "qa-tester@enterprise.internal" }
     value: "qa-tester@enterprise.internal"

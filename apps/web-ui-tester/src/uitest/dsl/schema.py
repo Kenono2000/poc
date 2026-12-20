@@ -25,6 +25,7 @@ class LocatorSpec(BaseModel):
     value: str = Field(min_length=1)
     name: str | None = None
     exact: bool | None = None
+    nth: int | None = None
 
 
 class StepSpec(BaseModel):

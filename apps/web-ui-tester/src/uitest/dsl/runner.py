@@ -10,7 +10,7 @@ import yaml
 
 from uitest.core.actions import execute_step
 from uitest.core.assertions import execute_assertion
-from uitest.dsl.schema import AssertionSpec, StepSpec, TestCaseSpec, interpolate_value
+from uitest.dsl.schema import AssertionSpec, LocatorSpec, StepSpec, TestCaseSpec, interpolate_value
 
 
 def load_spec(path: Path) -> TestCaseSpec:
@@ -30,11 +30,24 @@ def discover_specs(root: Path) -> list[Path]:
     return sorted([*root.rglob("*.yaml"), *root.rglob("*.yml")])
 
 
+def _resolve_locator(
+    locator: LocatorSpec | None,
+    env: Mapping[str, str] | None,
+    params: Mapping[str, Any] | None,
+) -> LocatorSpec | None:
+    if locator is None:
+        return None
+    updates: dict[str, Any] = {"value": interpolate_value(locator.value, env=env, params=params)}
+    if locator.name is not None:
+        updates["name"] = interpolate_value(locator.name, env=env, params=params)
+    return locator.model_copy(update=updates)
+
+
 def _resolve_step(step: StepSpec, env: Mapping[str, str] | None, params: Mapping[str, Any] | None) -> StepSpec:
-    if step.value is None:
-        return step
-    resolved = interpolate_value(step.value, env=env, params=params)
-    return step.model_copy(update={"value": resolved})
+    updates: dict[str, Any] = {"locator": _resolve_locator(step.locator, env, params)}
+    if step.value is not None:
+        updates["value"] = interpolate_value(step.value, env=env, params=params)
+    return step.model_copy(update=updates)
 
 
 def _resolve_assertion(
@@ -42,10 +55,10 @@ def _resolve_assertion(
     env: Mapping[str, str] | None,
     params: Mapping[str, Any] | None,
 ) -> AssertionSpec:
-    if not isinstance(assertion.value, str):
-        return assertion
-    resolved = interpolate_value(assertion.value, env=env, params=params)
-    return assertion.model_copy(update={"value": resolved})
+    updates: dict[str, Any] = {"locator": _resolve_locator(assertion.locator, env, params)}
+    if isinstance(assertion.value, str):
+        updates["value"] = interpolate_value(assertion.value, env=env, params=params)
+    return assertion.model_copy(update=updates)
 
 
 def run_spec(
