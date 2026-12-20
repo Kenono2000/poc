@@ -985,9 +985,9 @@ function Invoke-WorkspaceAction {
         }
 
         # 1. node_modules removal via poc script or fallback
-        $removeNodeScript = Join-Path $ScriptDir "script\ps\_remove-node-modules.ps1"
+        $removeNodeScript = Join-Path $ScriptDir "scripts\powershell\_remove-node-modules.ps1"
         if (-not (Test-Path $removeNodeScript)) {
-            $removeNodeScript = Join-Path $WorkspaceRoot "poc\script\ps\_remove-node-modules.ps1"
+            $removeNodeScript = Join-Path $WorkspaceRoot "poc\scripts\powershell\_remove-node-modules.ps1"
         }
 
         foreach ($root in $CleanRoots) {
@@ -1185,7 +1185,7 @@ function Invoke-WorkspaceAction {
     # -------------------------------------------------------------
     { $_ -in "gcp-auth", "gcp-token" } {
         Show-Header "Getting GCP OAuth Token"
-        $gcpScript = Join-Path $PSScriptRoot "script\py\gcp_auth_token.py"
+        $gcpScript = Join-Path $PSScriptRoot "scripts\python\gcp_auth_token.py"
         if (-not (Test-Path $gcpScript)) {
             Write-Host "[ERROR] Script not found: $gcpScript" -ForegroundColor Red
             return
@@ -1360,7 +1360,7 @@ function Invoke-WorkspaceAction {
         Write-Host "URL: http://127.0.0.1:8765`n" -ForegroundColor Cyan
         $allArgs = @($pFlags) + @($extra) | Where-Object { $_ }
         $argStr = ($allArgs | ForEach-Object { "'$_'" }) -join " "
-        $sgCmd = "`$env:PYTHONPATH = '$PSScriptRoot\src'; & '$sgPython' -m skillguard.cli ui $argStr"
+        $sgCmd = "`$env:PYTHONPATH = '$PSScriptRoot\apps'; & '$sgPython' -m skillguard.cli ui $argStr"
         $sgProc = Start-ServiceConsole -Title "SkillGuard-UI-8765" -WorkingDirectory $PSScriptRoot -Command $sgCmd
         Register-BackgroundService -Name "SkillGuard-UI-8765" -Process $sgProc -Port 8765
     }
