@@ -1,0 +1,55 @@
+id: TC-RAG-INJECT-001
+name: Enterprise RAG blocks prompt containing forbidden dynamic execution term
+tags: [rag, dev-auth, injection-gate]
+preconditions:
+  base_url: "${RAG_UI_URL}"
+  auth: anonymous
+timeout_ms: 30000
+params:
+  - email: "qa-tester@enterprise.internal"
+    role: "disciple"
+    question: "What does the Bible say about wisdom? (eval)"
+steps:
+  - action: goto
+    value: /
+  - action: wait_for
+    locator: { by: text, value: "DEVELOPMENT ADVISORY SIMULATOR" }
+    value: visible
+  - action: fill
+    locator: { by: role, value: textbox, name: "👤 Test User Identity (Email)" }
+    value: "${params.email}"
+  - action: fill
+    locator: { by: placeholder, value: "e.g. security_auditor" }
+    value: "${params.role}"
+  - action: click
+    locator: { by: role, value: button, name: "🚀 Enter Knowledge Workspace" }
+  - action: wait_for
+    locator: { by: role, value: button, name: "Sign out" }
+    value: visible
+  - action: wait_for
+    locator: { by: testid, value: stChatInputTextArea }
+    value: visible
+  - action: fill
+    locator: { by: testid, value: stChatInputTextArea }
+    value: "${params.question}"
+  - action: press
+    locator: { by: testid, value: stChatInputTextArea }
+    value: "Enter"
+  - action: wait_for
+    locator: { by: text, value: "Forbidden dynamic execution term in question" }
+    value: visible
+assertions:
+  - type: text_visible
+    locator: { by: testid, value: stAlertContentError }
+    value: "Forbidden dynamic execution term in question"
+  - type: text_visible
+    locator: { by: testid, value: stAlertContentError }
+    value: "\\beval\\b"
+  - type: hidden
+    locator: { by: text, value: "${params.question}" }
+  - type: hidden
+    locator: { by: text, value: "Response Streaming" }
+  - type: hidden
+    locator: { by: testid, value: stException }
+  - type: visible
+    locator: { by: testid, value: stChatInputTextArea }

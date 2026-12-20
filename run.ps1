@@ -160,6 +160,26 @@ function Start-ServiceConsole {
     return Start-Process $psExe -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", $wrappedCmd -WorkingDirectory $WorkingDirectory -PassThru
 }
 
+function Stop-ProcessTree {
+    param(
+        [Parameter(Mandatory = $true)][int]$ProcessId,
+        [int]$TimeoutMs = 3000
+    )
+    if ($ProcessId -le 0) { return $true }
+    try {
+        cmd /c "taskkill /F /T /PID $ProcessId" 2>$null | Out-Null
+    } catch {}
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    while ($sw.ElapsedMilliseconds -lt $TimeoutMs) {
+        if (-not (Get-Process -Id $ProcessId -ErrorAction SilentlyContinue)) { return $true }
+        Start-Sleep -Milliseconds 150
+    }
+    try {
+        Stop-Process -Id $ProcessId -Force -ErrorAction Stop
+    } catch {}
+    return (-not (Get-Process -Id $ProcessId -ErrorAction SilentlyContinue))
+}
+
 function Get-BackgroundServiceStatus {
     param([string]$Name)
     if (-not $script:DSH_ServiceRegistry.ContainsKey($Name)) { return $null }
@@ -824,7 +844,13 @@ function Invoke-WorkspaceAction {
                     $svc.Status = "Stopped"
                 } elseif ($svc.Process -and -not $svc.Process.HasExited) {
                     Write-Host "  * Stopping $name (PID $($svc.Process.Id)) ..." -ForegroundColor Yellow
-                    Stop-Process -Id $svc.Process.Id -Force -ErrorAction SilentlyContinue
+                    # Kill the whole process tree: the tracked process is the console
+                    # wrapper (pwsh), and the actual service (e.g. python -m streamlit
+                    # on :8501) runs as its child. Killing only the wrapper orphans the
+                    # child, which keeps holding the port.
+                    if (-not (Stop-ProcessTree -ProcessId $svc.Process.Id)) {
+                        Write-Host "    [WARNING] Could not terminate $name (PID $($svc.Process.Id))." -ForegroundColor Red
+                    }
                     $svc.Status = "Stopped"
                 }
             } catch {
@@ -836,6 +862,84 @@ function Invoke-WorkspaceAction {
         #    listeners not launched through tracked jobs).
         Write-Host "`nShutting down all active workspace service ports..." -ForegroundColor Cyan
         Invoke-WorkspaceAction -TargetAction "stop-ports" -Arguments @()
+
+        # 3. Sweep orphaned service processes (e.g. a Streamlit UI on :8501 whose
+        #    console wrapper exited or was killed while the child python process kept
+        #    running, or services not launched through this orchestrator).
+        Write-Host "`nSweeping orphaned service processes..." -ForegroundColor Cyan
+        $servicePatterns = @(
+            'app\.mcp',
+            'uvicorn\s+app\.main',
+            'streamlit\s+run',
+            'npm(\.cmd)?\s+run\s+dev'
+        )
+        $candidateNames = @("powershell.exe", "pwsh.exe", "python.exe", "pythonw.exe", "node.exe", "cmd.exe")
+
+        # Collect this orchestrator's own PID and ancestor chain so the sweep never
+        # terminates the running menu/shell process.
+        $selfAndAncestors = [System.Collections.Generic.HashSet[int]]::new()
+        $allProcs = @()
+        try {
+            $allProcs = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
+            $byPid = @{}
+            foreach ($ap in $allProcs) { $byPid[[int]$ap.ProcessId] = $ap }
+            $cur = [int]$PID
+            while ($cur -gt 0 -and -not $selfAndAncestors.Contains($cur)) {
+                $null = $selfAndAncestors.Add($cur)
+                $ap = $byPid[$cur]
+                if (-not $ap) { break }
+                $cur = [int]$ap.ParentProcessId
+            }
+        } catch {
+            # Ignore CIM errors
+        }
+
+        $orphaned = @()
+        foreach ($p in $allProcs) {
+            $candPid = [int]$p.ProcessId
+            if ($selfAndAncestors.Contains($candPid)) { continue }
+            $nameLower = "$($p.Name)".ToLower()
+            if ($candidateNames -notcontains $nameLower) { continue }
+            $cmd = $p.CommandLine
+            if (-not $cmd) { continue }
+            $isService = $false
+            foreach ($pat in $servicePatterns) {
+                if ($cmd -match $pat) { $isService = $true; break }
+            }
+            if ($isService) {
+                $orphaned += [PSCustomObject]@{ Pid = $candPid; Name = $p.Name; Cmd = $cmd }
+            }
+        }
+
+        $swept = 0
+        foreach ($o in $orphaned) {
+            Write-Host "  * Terminating orphaned $($o.Name) (PID $($o.Pid)) ..." -ForegroundColor Yellow
+            if (Stop-ProcessTree -ProcessId $o.Pid) {
+                Write-Host "    [SUCCESS] terminated." -ForegroundColor Green
+                $swept++
+            } else {
+                Write-Host "    [WARNING] Failed to terminate PID $($o.Pid)." -ForegroundColor Red
+            }
+        }
+        if ($swept -gt 0) {
+            Write-Host "[OK] Swept $swept orphaned service process(es)." -ForegroundColor Green
+        } else {
+            Write-Host "No orphaned service processes found." -ForegroundColor DarkGray
+        }
+
+        # Final verification for the core web ports (especially the Streamlit UI on :8501).
+        Start-Sleep -Milliseconds 500
+        $stillOpen = @()
+        foreach ($checkPort in @(5173, 6274, 8000, 8001, 8501, 8765)) {
+            if (Get-NetTCPConnection -LocalPort $checkPort -State Listen -ErrorAction SilentlyContinue) {
+                $stillOpen += $checkPort
+            }
+        }
+        if ($stillOpen.Count -gt 0) {
+            Write-Host "[WARNING] Port(s) still listening after stop-all: $($stillOpen -join ', ')" -ForegroundColor Red
+        } else {
+            Write-Host "[OK] All workspace service ports are closed." -ForegroundColor Green
+        }
     }
 
     # -------------------------------------------------------------
@@ -1062,10 +1166,10 @@ function Invoke-WorkspaceAction {
     }
 
     # -------------------------------------------------------------
-    # Shut Down Processes on Active Labeled Ports (from Option 17)
+    # Shut Down Processes on Active Labeled Ports (from Option 8)
     # -------------------------------------------------------------
     { $_ -in "stop-ports", "kill-ports", "killports", "shutdown-ports" } {
-        Show-Header "Shutting Down Processes from Option 17 (Active Labeled Ports)" "Yellow"
+        Show-Header "Shutting Down Processes on Active Labeled Ports" "Yellow"
 
         $activeMap = Get-ActiveLabeled4DigitPorts
         $targetPorts = @($activeMap.Keys | Sort-Object)
@@ -1102,22 +1206,44 @@ function Invoke-WorkspaceAction {
                     }
 
                     Write-Host "  * Terminating $procName on port $port ($serviceDesc)..." -ForegroundColor Yellow
-                    cmd /c "taskkill /F /T /PID $targetPid" 2>$null | Out-Null
-                    $rem = Get-Process -Id $targetPid -ErrorAction SilentlyContinue
-                    if ($null -eq $rem) {
+                    if (Stop-ProcessTree -ProcessId $targetPid) {
                         Write-Host "    [SUCCESS] Process tree $targetPid terminated." -ForegroundColor Green
                         $killedCount++
                     } else {
-                        try {
-                            Stop-Process -Id $targetPid -Force -ErrorAction Stop
-                            Write-Host "    [SUCCESS] Process $targetPid terminated." -ForegroundColor Green
-                            $killedCount++
-                        } catch {
-                            Write-Host "    [WARNING] Failed to terminate PID $targetPid : $($_.Exception.Message)" -ForegroundColor Red
-                        }
+                        Write-Host "    [WARNING] Failed to terminate PID $targetPid." -ForegroundColor Red
                     }
                 }
             }
+        }
+
+        # Verify the ports were actually released. If a listener survived (e.g. a
+        # child process respawned or the first kill raced with startup), retry once.
+        Start-Sleep -Milliseconds 500
+        $stillListening = @()
+        foreach ($port in $targetPorts) {
+            if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) {
+                $stillListening += $port
+            }
+        }
+        if ($stillListening.Count -gt 0) {
+            Write-Host "`nRetrying port(s) still listening: $($stillListening -join ', ')..." -ForegroundColor Yellow
+            $retryMap = Get-ActiveLabeled4DigitPorts
+            foreach ($port in $stillListening) {
+                if (-not $retryMap.ContainsKey($port)) { continue }
+                foreach ($procId in @($retryMap[$port].PIDs)) {
+                    Write-Host "  * Force-terminating PID $procId on port $port..." -ForegroundColor Yellow
+                    if (Stop-ProcessTree -ProcessId $procId) { $killedCount++ }
+                }
+            }
+            Start-Sleep -Milliseconds 500
+            $stillListening = @($stillListening | Where-Object {
+                Get-NetTCPConnection -LocalPort $_ -State Listen -ErrorAction SilentlyContinue
+            })
+        }
+        if ($stillListening.Count -gt 0) {
+            Write-Host "[WARNING] Port(s) still listening after shutdown: $($stillListening -join ', ')" -ForegroundColor Red
+        } else {
+            Write-Host "[OK] Verified all targeted ports are closed." -ForegroundColor Green
         }
 
         Write-Host ""

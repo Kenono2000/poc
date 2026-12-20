@@ -41,6 +41,7 @@ markers = [
     "rag: enterprise-rag-pgvector-rbac UI tests",
     "dev-auth: dev simulator authentication tests",
     "oauth-gate: Google OAuth login gate tests",
+    "injection-gate: prompt injection / quality gate rejection tests",
 ]
 
 [tool.ruff]
