@@ -171,6 +171,23 @@ Copy-Item .env.example .env
 | **A: Local demo app** | 2. Run login smoke test (`example_login.yaml`) | Terminal 2 | `cd d:\src\poc\apps\web-ui-tester; $env:UITEST_HEADLESS="false"; $env:UITEST_SLOW_MO_MS="400"; $env:UITEST_PAUSE_SECONDS="5"; uv run uitest run tests/specs/example_login.yaml` |
 | **B: Enterprise RAG UI** | 1. Start Streamlit Dev Simulator on `:8501` | Terminal 1 | `cd d:\src\enterprise-rag-pgvector-rbac; $env:REQUIRE_GOOGLE_AUTH="false"; uv run streamlit run streamlit_app.py --server.port 8501 --server.headless true` |
 | **B: Enterprise RAG UI** | 2. Run login + chat E2E test (`enterprise_rag_chat_submit.yaml`) | Terminal 2 | `cd d:\src\poc\apps\web-ui-tester; $env:RAG_UI_URL="http://localhost:8501"; $env:UITEST_HEADLESS="false"; $env:UITEST_SLOW_MO_MS="400"; $env:UITEST_PAUSE_SECONDS="10"; uv run uitest run tests/specs/enterprise_rag_chat_submit.yaml` |
+| **C: Unattended E2E** | Start Streamlit, wait for `/_stcore/health`, run `rag and dev-auth` headless, stop server | Single terminal | `cd d:\src\poc\apps\web-ui-tester; .\tests\run_rag_e2e.ps1` |
+
+Sample console test result report (rendered automatically by `render_console_report()` after every run):
+```text
+╭────────────────────────────── Web UI Tester Summary ──────────────────────────────╮
+│ FAILED  |  Passed: 1  Failed: 1  Skipped: 0  Total: 2  (50.0%)  |  Duration: 4.5s │
+╰───────────────────────────────────────────────────────────────────────────────────╯
+┏━━━━━━━━┳━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Status ┃ ID              ┃ Test Case   ┃  Time ┃ Details / Artifacts              ┃
+┡━━━━━━━━╇━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ PASS   │ TC-RAG-DEV-001  │ Dev login   │ 1.50s │ -                                │
+│ FAIL   │ TC-RAG-CHAT-001 │ Chat submit │ 3.00s │ AssertionError: stException ...  │
+│        │                 │             │       │ artifacts\...\trace.zip          │
+└────────┴─────────────────┴─────────────┴───────┴──────────────────────────────────┘
+Summary JSON: artifacts\summary.json
+Inspect trace: uv run playwright show-trace artifacts\...\trace.zip
+```
 ## 7. CLI Commands and Built-in Specs
 | Task | Command (run inside `d:\src\poc\apps\web-ui-tester`) |
 | :--- | :--- |
@@ -218,7 +235,7 @@ Each YAML spec executes as a `YAMLSpecItem` inside pytest: **PASS (`.`)** when a
 | :--- | :--- | :--- | :--- |
 | Terminal summary | Every run | stdout | Rich summary panel (`PASS`/`FAIL`, pass rate, duration), per-test table, concise error line, and `show-trace` hint. |
 | Exit code | Every run | process | `0` = all passed, `1` = any failed (CI gate). |
-| `summary.json` | Every run (auto) | `artifacts/summary.json` | `passed`, `failed`, `skipped`, `total`, `duration_seconds`, `failed_tests` via `pytest_sessionfinish`. |
+| `summary.json` | Every run (auto) | `artifacts/summary.json` | `passed`, `failed`, `skipped`, `total`, `pass_rate`, `duration_seconds`, `failed_tests`, and per-test `results` via `pytest_sessionfinish`. |
 | HTML report | `--html` flag | `artifacts/report.html` | Self-contained shareable report (`pytest-html`). |
 | JUnit XML | `--junitxml` flag | `artifacts/junit.xml` | Standard CI test result XML. |
 | Failure screenshot | On failure (auto) | `artifacts/<test-name>/failure.png` | Full-page screenshot at failure time. |
@@ -241,4 +258,4 @@ uv run --with ruff python -m ruff check --select E,W,F,I,B,S src pages tests
 uv run pytest tests/test_schema_and_dsl.py -q
 uv run uitest validate tests/specs
 ```
-Current baseline: Ruff **All checks passed**, offline unit tests **10 passed**, and all 4 YAML specs validate cleanly.
+Current baseline: Ruff **All checks passed**, offline unit tests **11 passed**, and all 4 YAML specs validate cleanly.
