@@ -1,0 +1,30 @@
+id: TC-RAG-DEV-001
+name: Enterprise RAG dev simulator sign-in and sign-out
+tags: [smoke, rag, dev-auth]
+preconditions:
+  base_url: "${RAG_UI_URL}"
+  auth: anonymous
+timeout_ms: 15000
+steps:
+  - action: goto
+    value: /
+  - action: wait_for
+    locator: { by: text, value: "DEVELOPMENT ADVISORY SIMULATOR" }
+    value: visible
+  - action: fill
+    locator: { by: label, value: "👤 Test User Identity (Email)" }
+    value: "qa-tester@enterprise.internal"
+  - action: click
+    locator: { by: role, value: button, name: "🚀 Enter Knowledge Workspace" }
+  - action: wait_for
+    locator: { by: role, value: button, name: "Sign out" }
+    value: visible
+assertions:
+  - type: visible
+    locator: { by: role, value: button, name: "Sign out" }
+  - type: text_visible
+    locator: { by: text, value: "Application Roles" }
+    value: "Application Roles"
+  - type: text_visible
+    locator: { by: text, value: "qa-tester@enterprise.internal" }
+    value: "qa-tester@enterprise.internal"

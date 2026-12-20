@@ -1,0 +1,10 @@
+artifacts/
+.pytest_cache/
+.pytest_tmp/
+.ruff_cache/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.env
+storage_state*.json

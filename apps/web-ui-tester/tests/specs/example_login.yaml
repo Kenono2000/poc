@@ -1,0 +1,27 @@
+id: TC-AUTH-001
+name: Successful user login
+tags: [smoke, auth]
+preconditions:
+  base_url: "${UITEST_BASE_URL}"
+  auth: anonymous
+timeout_ms: 10000
+params:
+  - email: "alice@example.com"
+    expected_name: "Alice"
+steps:
+  - action: goto
+    value: /login
+  - action: fill
+    locator: { by: label, value: Email }
+    value: "${params.email}"
+  - action: fill
+    locator: { by: label, value: Password }
+    value: "${TEST_PASSWORD}"
+  - action: click
+    locator: { by: role, value: button, name: Sign in }
+assertions:
+  - type: url_contains
+    value: /dashboard
+  - type: text_visible
+    locator: { by: testid, value: welcome-banner }
+    value: "Welcome, ${params.expected_name}"

@@ -1,0 +1,19 @@
+id: TC-RAG-OAUTH-001
+name: Enterprise RAG Google OAuth login gate renders
+tags: [smoke, rag, oauth-gate]
+preconditions:
+  base_url: "${RAG_UI_URL}"
+  auth: anonymous
+timeout_ms: 15000
+steps:
+  - action: goto
+    value: /
+  - action: wait_for
+    locator: { by: role, value: link, name: "🔐 Sign in with Google" }
+    value: visible
+assertions:
+  - type: visible
+    locator: { by: role, value: link, name: "🔐 Sign in with Google" }
+  - type: text_visible
+    locator: { by: text, value: "Zero-Trust RBAC" }
+    value: "Zero-Trust RBAC"
