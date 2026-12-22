@@ -14,6 +14,32 @@ Hands-on Principal Systems & AI Platform Architect with 20+ years of experience 
 - **Vector Retrieval & Distributed Data Planes:** PostgreSQL 18 / pgvector (`halfvec(1536)` quantization, iterative HNSW scans, Hybrid CTE RRF, contextual chunking), Multi-Cloud Vector Adapters (Azure AI Search, Vertex AI ScaNN, Databricks Mosaic AI), SQL Server, MongoDB, Cloud Firestore, RabbitMQ Event Sourcing, Kubernetes, AWS (RDS/S3), GCP, Azure.
 - **Polyglot Production Engineering:** Python (FastAPI, asyncpg, Pydantic v2 `extra="forbid"`, `pytest`), C# / .NET (.NET Core through .NET 8/10, ASP.NET Web API), Node.js / TypeScript (Express, Eventarc, React, Next.js), OAuth 2.0 PKCE, JWKS RS256, Auth0, Okta.
 
+## POLYGLOT PRODUCTION ENGINEERING — STACK RATIONALE
+
+Each item below is what the **Polyglot Production Engineering** line refers to, and why it ships in production rather than as a sandbox stack.
+
+### Python — FastAPI, asyncpg, Pydantic v2 `extra="forbid"`, pytest
+- **FastAPI:** Async Python web framework on Starlette/Pydantic with automatic OpenAPI docs and dependency injection. Used for API gateways, agentic RAG backends, and hardened MCP gateways.
+- **asyncpg:** Native PostgreSQL async driver over the binary wire protocol; keeps DB I/O off the event loop in high-concurrency services.
+- **Pydantic v2 `extra="forbid"`:** Runtime schema validation that rejects undeclared fields (fail-closed contract). Blocks mass-assignment and unexpected-payload bugs at the API boundary.
+- **pytest:** Unit, integration, and contract test runner (e.g., 400+ tests and 30-case replay suites in `quality-gate`).
+
+### C# / .NET — .NET Core through .NET 8/10, ASP.NET Web API
+- **.NET Core / .NET 8–10:** Cross-platform, high-performance runtime with LTS releases, ahead-of-time compilation, and minimal APIs for production stability.
+- **ASP.NET Web API:** Mature REST/JSON framework with middleware, authorization, and OpenAPI generation. Powers enterprise microservices such as encrypted healthcare backends and investment-portal services.
+
+### Node.js / TypeScript — Express, Eventarc, React, Next.js
+- **Express:** Minimal Node.js web framework for REST APIs and middleware chains (matchmaking engines, Auth0 Action pipelines).
+- **Eventarc:** GCP event routing connecting producers (Firestore, Cloud Storage, Pub/Sub) to consumers (Cloud Run, GKE) for decoupled, serverless data sync.
+- **React / Next.js:** TypeScript front-end stack; React for component UIs, Next.js for SSR/SSG, API routes, and shared end-to-end type safety with backend SDKs.
+
+### Identity & Auth — OAuth 2.0 PKCE, JWKS RS256, Auth0, Okta
+- **OAuth 2.0 PKCE:** Proof Key for Code Exchange secures public clients (SPAs, mobile) without client secrets; required for browser/native auth flows.
+- **JWKS RS256:** JSON Web Key Set exposing RSA public keys; RS256 asymmetric signing lets services verify JWTs offline by fetching `/.well-known/jwks.json` — stateless validation, zero shared secrets.
+- **Auth0 / Okta:** Enterprise IdPs for SSO, MFA, user lifecycle, and SCIM provisioning. Auth0 Actions extend login pipelines with custom Node.js logic; Okta covers workforce identity and federation.
+
+Production principle: every tool above targets a specific failure domain (async I/O, strong typing, event-driven scale, or standards-based identity) and is backed by tests, observability, and fail-closed validation.
+
 ## PROFESSIONAL EXPERIENCE
 ### INSPIRA FINANCIAL | Senior Solutions Architect (Identity & Platform) | Oak Brook, IL | 04/2022 - 08/2026
 - **Enterprise IAM & Polyglot Production Systems (.NET, Node.js, React):** Architected high-concurrency C# / .NET Core microservices for the Investment Portal, dynamic JWT claim pipelines via Node.js Auth0 Actions, and React/TypeScript onboarding workflows serving 10+ enterprise tenants.
