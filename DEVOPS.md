@@ -1,6 +1,31 @@
 # DevOps Runbook
 Local AI services, container deployment, PostgreSQL upgrades, Windows diagnostics, Python/Git/Flutter tooling, and scraping/ingestion pipelines.
-**Navigation:** [1. Service Ports and Endpoints](#1-service-ports-and-endpoints) | [2. Local AI Models and Containers](#2-local-ai-models-and-containers) | [3. PostgreSQL Upgrade Runbook](#3-postgresql-upgrade-runbook) | [4. Windows File Operations and Lock Diagnostics](#4-windows-file-operations-and-lock-diagnostics) | [5. Environment, Python, Diagnostics, Git and Flutter](#5-environment-python-diagnostics-git-and-flutter) | [6. Scraping, Ingestion and Firebase Pipeline](#6-scraping-ingestion-and-firebase-pipeline)
+**Navigation:**
+
+- [1. Service Ports and Endpoints](#1-service-ports-and-endpoints)
+- [2. Local AI Models and Containers](#2-local-ai-models-and-containers)
+  - [Ollama Models](#ollama-models)
+  - [Ollama Install, Run and Health Test](#ollama-install-run-and-health-test)
+  - [PostgreSQL 17 with pgvector and CLI Connect](#postgresql-17-with-pgvector-and-cli-connect)
+  - [Jaeger All-in-One](#jaeger-all-in-one)
+  - [Open WebUI Update and Run](#open-webui-update-and-run)
+  - [Open WebUI Volume Backup and Restore](#open-webui-volume-backup-and-restore)
+  - [Docker WSL Disk Compaction](#docker-wsl-disk-compaction)
+- [3. PostgreSQL Upgrade Runbook](#3-postgresql-upgrade-runbook)
+- [4. Windows File Operations and Lock Diagnostics](#4-windows-file-operations-and-lock-diagnostics)
+  - [Move and Force Delete](#move-and-force-delete)
+  - [Isolate Locked Items](#isolate-locked-items)
+  - [Find and Kill Locking Process](#find-and-kill-locking-process)
+- [5. Environment, Python, Diagnostics, Git and Flutter](#5-environment-python-diagnostics-git-and-flutter)
+  - [Environment and Junctions](#environment-and-junctions)
+  - [Python with uv](#python-with-uv)
+  - [System Diagnostics](#system-diagnostics)
+  - [Git](#git)
+  - [Flutter](#flutter)
+- [6. Scraping, Ingestion and Firebase Pipeline](#6-scraping-ingestion-and-firebase-pipeline)
+  - [Category List](#category-list)
+  - [Scrape and Combine per Category](#scrape-and-combine-per-category)
+  - [Ingest Combined JSON](#ingest-combined-json)
 ## 1. Service Ports and Endpoints
 | Service | Host Port | Key Endpoints / Notes |
 | --- | --- | --- |
