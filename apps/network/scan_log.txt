@@ -1,0 +1,121 @@
+2026-12-23 16:40:17,131 - INFO - Scanning for networks on interface 'wlan0'.
+2026-12-23 16:40:17,132 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 16:40:17,132 - INFO - Scan complete. No password check performed (safe by default).
+2026-12-23 16:40:20,326 - INFO - Scanning for networks on interface 'wlan0'.
+2026-12-23 16:40:20,326 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 16:40:39,078 - INFO - Scanning for networks on interface 'wlan0'.
+2026-12-23 16:40:39,078 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 16:40:42,712 - INFO - Scanning for networks on interface 'wlan0'.
+2026-12-23 16:40:42,712 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 16:40:42,713 - INFO - Checking password candidates...
+2026-12-23 16:40:54,288 - INFO - Scanning for networks on interface 'wlan0'.
+2026-12-23 16:40:54,289 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 16:40:54,289 - INFO - Checking password candidates...
+2026-12-23 16:41:21,398 - INFO - Scanning for networks on interface 'wlan0'.
+2026-12-23 16:41:21,398 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 16:41:21,398 - INFO - Checking password candidates...
+2026-12-23 16:41:21,398 - INFO -   Candidate 'MySecurePass123': PASS
+2026-12-23 16:41:21,398 - INFO -   Candidate 'WrongPass456': FAIL
+2026-12-23 16:41:21,398 - INFO -   Candidate 'GuestPass!': FAIL
+2026-12-23 16:41:27,283 - INFO - Scanning for networks on interface 'wlan0'.
+2026-12-23 16:41:27,283 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 16:41:27,283 - INFO - Scan stopped. Only networks you control can be tested.
+2026-12-23 16:41:29,678 - INFO - Scanning for networks on interface 'wlan0'.
+2026-12-23 16:41:29,678 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 16:41:29,679 - INFO - Scan complete. No password check performed (safe by default).
+2026-12-23 17:07:20,471 - INFO - Scanning for networks on interface 'wlan0'.
+2026-12-23 17:07:20,471 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 17:07:20,471 - INFO - Scan complete. No password check performed (safe by default).
+2026-12-23 17:09:34,506 - INFO - Scanning for networks on interface 'Wi-Fi'.
+2026-12-23 17:09:34,506 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 17:09:34,506 - INFO - Scan complete. No password check performed (safe by default).
+2026-12-23 17:10:16,276 - INFO - Scanning for networks on interface 'Wi-Fi'.
+2026-12-23 17:10:16,277 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 17:10:16,277 - INFO - Scan complete. No password check performed (safe by default).
+2026-12-23 17:10:45,396 - INFO - Scanning for networks on interface 'Wi-Fi'.
+2026-12-23 17:10:45,396 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 17:10:45,396 - INFO - Checking password candidates...
+2026-12-23 17:10:45,396 - INFO -   Candidate 'MySecurePass123': PASS
+2026-12-23 17:10:45,396 - INFO -   Candidate 'WrongPass456': FAIL
+2026-12-23 17:10:45,396 - INFO -   Candidate 'GuestPass!': FAIL
+2026-12-23 17:11:04,302 - INFO - Scanning for networks on interface 'Wi-Fi'.
+2026-12-23 17:11:04,302 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 17:11:04,302 - INFO - Scan complete. No password check performed (safe by default).
+2026-12-23 17:12:41,779 - INFO - Scanning for networks on interface 'Wi-Fi'.
+2026-12-23 17:12:41,779 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 17:12:41,779 - INFO - Scan complete. No password check performed (safe by default).
+2026-12-23 17:12:43,730 - INFO - Scanning for networks on interface 'Wi-Fi'.
+2026-12-23 17:12:43,731 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 17:12:43,731 - INFO - Checking password candidates...
+2026-12-23 17:12:43,731 - INFO -   Candidate 'MySecurePass123': PASS
+2026-12-23 17:12:43,731 - INFO -   Candidate 'WrongPass456': FAIL
+2026-12-23 17:12:43,732 - INFO -   Candidate 'GuestPass!': FAIL
+2026-12-23 17:12:46,156 - INFO - Scanning for networks on interface 'Wi-Fi'.
+2026-12-23 17:12:46,156 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 17:12:46,156 - INFO - Scan stopped. Only networks you control can be tested.
+2026-12-23 17:15:14,596 - INFO - Starting real scan on interface 'Wi-Fi'...
+2026-12-23 17:15:14,596 - ERROR - Scanning error: Sniffing and sending packets is not available at layer 2: winpcap is not installed. You may use conf.L3socket or conf.L3socket6 to access layer 3
+2026-12-23 17:15:14,596 - INFO - Scanning for networks on interface 'Wi-Fi'.
+2026-12-23 17:15:14,596 - INFO - Scan complete. No password check performed (safe by default).
+2026-12-23 17:15:32,994 - INFO - Starting real scan on interface 'Wi-Fi'...
+2026-12-23 17:15:32,994 - WARNING - Real scan failed: Sniffing and sending packets is not available at layer 2: winpcap is not installed. You may use conf.L3socket or conf.L3socket6 to access layer 3 - using simulated results
+2026-12-23 17:15:32,994 - INFO - Scanning for networks on interface 'Wi-Fi'.
+2026-12-23 17:15:32,994 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 17:15:32,994 - INFO - Scan complete. No password check performed (safe by default).
+2026-12-23 17:15:47,577 - INFO - Starting real scan on interface 'Wi-Fi'...
+2026-12-23 17:15:47,578 - WARNING - Real scan failed: Sniffing and sending packets is not available at layer 2: winpcap is not installed. You may use conf.L3socket or conf.L3socket6 to access layer 3 - using simulated results
+2026-12-23 17:15:47,578 - INFO - Scanning for networks on interface 'Wi-Fi'.
+2026-12-23 17:15:47,578 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 17:15:47,578 - INFO - Scan complete. No password check performed (safe by default).
+2026-12-23 17:15:52,233 - INFO - Starting real scan on interface 'Wi-Fi'...
+2026-12-23 17:15:52,233 - WARNING - Real scan failed: Sniffing and sending packets is not available at layer 2: winpcap is not installed. You may use conf.L3socket or conf.L3socket6 to access layer 3 - using simulated results
+2026-12-23 17:15:52,233 - INFO - Scanning for networks on interface 'Wi-Fi'.
+2026-12-23 17:15:52,233 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 17:15:52,233 - INFO - Checking password candidates...
+2026-12-23 17:15:52,233 - INFO -   Candidate 'MySecurePass123': PASS
+2026-12-23 17:15:52,233 - INFO -   Candidate 'WrongPass456': FAIL
+2026-12-23 17:15:52,233 - INFO -   Candidate 'GuestPass!': FAIL
+2026-12-23 17:15:56,268 - INFO - Starting real scan on interface 'Wi-Fi'...
+2026-12-23 17:15:56,268 - WARNING - Real scan failed: Sniffing and sending packets is not available at layer 2: winpcap is not installed. You may use conf.L3socket or conf.L3socket6 to access layer 3 - using simulated results
+2026-12-23 17:15:56,268 - INFO - Scanning for networks on interface 'Wi-Fi'.
+2026-12-23 17:15:56,268 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 17:15:56,268 - INFO - Scan stopped. Only networks you control can be tested.
+2026-12-23 17:16:13,908 - INFO - Starting real scan on interface 'Wi-Fi'...
+2026-12-23 17:16:13,908 - WARNING - Real scan failed: Sniffing and sending packets is not available at layer 2: winpcap is not installed. You may use conf.L3socket or conf.L3socket6 to access layer 3 - using simulated results
+2026-12-23 17:16:13,908 - INFO - Scanning for networks on interface 'Wi-Fi'.
+2026-12-23 17:16:13,908 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 17:16:13,908 - INFO - Scan complete. No password check performed (safe by default).
+2026-12-23 17:16:43,802 - INFO - Starting real scan on interface 'Wi-Fi'...
+2026-12-23 17:16:43,802 - WARNING - Real scan failed: Sniffing and sending packets is not available at layer 2: winpcap is not installed. You may use conf.L3socket or conf.L3socket6 to access layer 3 - using simulated results
+2026-12-23 17:16:43,803 - INFO - Scanning for networks on interface 'Wi-Fi'.
+2026-12-23 17:16:43,803 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 17:16:43,803 - INFO - Scan complete. No password check performed (safe by default).
+2026-12-23 17:16:47,861 - INFO - Starting real scan on interface 'Wi-Fi'...
+2026-12-23 17:16:47,861 - WARNING - Real scan failed: Sniffing and sending packets is not available at layer 2: winpcap is not installed. You may use conf.L3socket or conf.L3socket6 to access layer 3 - using simulated results
+2026-12-23 17:16:47,861 - INFO - Scanning for networks on interface 'Wi-Fi'.
+2026-12-23 17:16:47,861 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 17:16:47,861 - INFO - Checking password candidates...
+2026-12-23 17:16:47,861 - INFO -   Candidate 'MySecurePass123': PASS
+2026-12-23 17:16:47,862 - INFO -   Candidate 'WrongPass456': FAIL
+2026-12-23 17:16:47,862 - INFO -   Candidate 'GuestPass!': FAIL
+2026-12-23 17:16:51,421 - INFO - Starting real scan on interface 'Wi-Fi'...
+2026-12-23 17:16:51,421 - WARNING - Real scan failed: Sniffing and sending packets is not available at layer 2: winpcap is not installed. You may use conf.L3socket or conf.L3socket6 to access layer 3 - using simulated results
+2026-12-23 17:16:51,422 - INFO - Scanning for networks on interface 'Wi-Fi'.
+2026-12-23 17:16:51,422 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 17:16:51,422 - INFO - Scan stopped. Only networks you control can be tested.
+2026-12-23 17:17:22,469 - INFO - Starting real scan on interface 'Wi-Fi'...
+2026-12-23 17:17:22,469 - WARNING - Real scan failed: Sniffing and sending packets is not available at layer 2: winpcap is not installed. You may use conf.L3socket or conf.L3socket6 to access layer 3 - using simulated results
+2026-12-23 17:17:22,469 - INFO - Scanning for networks on interface 'Wi-Fi'.
+2026-12-23 17:17:22,469 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 17:17:22,472 - INFO - Scan complete. No password check performed (safe by default).
+2026-12-23 17:17:55,643 - INFO - Starting real scan on interface 'Wi-Fi'...
+2026-12-23 17:17:55,643 - WARNING - Real scan failed: Sniffing and sending packets is not available at layer 2: winpcap is not installed. You may use conf.L3socket or conf.L3socket6 to access layer 3 - using simulated results
+2026-12-23 17:17:55,643 - INFO - Scanning for networks on interface 'Wi-Fi'.
+2026-12-23 17:17:55,643 - INFO -   Found: SSID='MyHomeWiFi', Channel=6, Signal=-78 dBm
+2026-12-23 17:17:55,643 - INFO - Scan complete. No password check performed (safe by default).
+2026-12-23 17:35:27,439 - INFO - Starting real scan on interface 'Wi-Fi'...
+2026-12-23 17:35:32,459 - INFO - Scanning for networks on interface 'Wi-Fi'.
+2026-12-23 17:35:32,459 - INFO - Scan complete. No password check performed (safe by default).
+2026-12-23 17:37:18,835 - INFO - Starting real scan on interface 'Wi-Fi'...
+2026-12-23 17:37:23,838 - INFO - Scanning for networks on interface 'Wi-Fi'.
+2026-12-23 17:37:23,838 - INFO - Scan complete. No password check performed (safe by default).

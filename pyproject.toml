@@ -32,7 +32,7 @@ embeddings = [
 skillguard = "skillguard.cli:app"
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["apps/skillguard"]
 
 [tool.setuptools.package-data]
 skillguard = ["builtin_skills/**/SKILL.md"]
