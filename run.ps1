@@ -78,24 +78,46 @@ if (-not (Test-Path (Join-Path $WorkspaceRoot "enterprise-rag-pgvector-rbac"))) 
     }
 }
 
-# Python venv detection
-$VenvPython = Join-Path $WorkspaceRoot ".venv\Scripts\python.exe"
-if (-not (Test-Path $VenvPython)) {
-    $LocalVenvPython = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
-    if (Test-Path $LocalVenvPython) { $VenvPython = $LocalVenvPython }
+# Python venv detection - prefer the enterprise-rag project venv, then workspace root .venv, then poc\.venv fallback
+$ProjectVenvPython = Join-Path $WorkspaceRoot "enterprise-rag-pgvector-rbac\.venv\Scripts\python.exe"
+$WorkspaceVenvPython = Join-Path $WorkspaceRoot ".venv\Scripts\python.exe"
+$LocalVenvPython = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
+
+if (Test-Path $ProjectVenvPython) {
+    $VenvPython = $ProjectVenvPython
+} elseif (Test-Path $WorkspaceVenvPython) {
+    $VenvPython = $WorkspaceVenvPython
+} elseif (Test-Path $LocalVenvPython) {
+    $VenvPython = $LocalVenvPython
 }
+
+# Derive venv-relative paths from the resolved venv directory
+$VenvDir = Split-Path -Parent $VenvPython
+$VenvFastMcp = Join-Path $VenvDir "fastmcp.exe"
+$VenvMcp = Join-Path $VenvDir "mcp.exe"
+$VenvActivate = Join-Path $VenvDir "Activate.ps1"
+
 # Verify the venv python is executable; fall back to system python if not.
 if (Test-Path $VenvPython) {
     $pyCheck = & $VenvPython --version 2>$null
     if (-not $pyCheck) {
         Write-Host "[WARN] Venv python at $VenvPython is not executable; falling back to system python." -ForegroundColor Yellow
         $VenvPython = ""
+        $VenvDir = ""
+        $VenvFastMcp = ""
+        $VenvMcp = ""
+        $VenvActivate = ""
     }
 }
-$VenvFastMcp = Join-Path $WorkspaceRoot ".venv\Scripts\fastmcp.exe"
-$VenvMcp = Join-Path $WorkspaceRoot ".venv\Scripts\mcp.exe"
-$VenvActivate = Join-Path $WorkspaceRoot ".venv\Scripts\Activate.ps1"
 $PythonCmd = if ($VenvPython -and (Test-Path $VenvPython)) { $VenvPython } else { "python" }
+
+# Explicitly activate the enterprise-rag venv so any auto-activated venv (e.g. poc\.venv)
+# is overridden. This ensures streamlit, fastapi, langgraph etc. resolve from the
+# correct .venv regardless of the current working directory.
+if (Test-Path $VenvActivate) {
+    & $VenvActivate | Out-Null
+    $env:VIRTUAL_ENV = $VenvDir
+}
 
 # Recognized services dictionary with descriptive labels
 $GlobalKnownServices = @{
@@ -340,16 +362,17 @@ $MenuItems = [ordered]@{
     "8"  = @{ Action = "ports";            Category = "Main";        Desc = "Find and Display Active Labeled 4-Digit Ports" }
     "9"  = @{ Action = "status";           Category = "Main";        Desc = "Workspace Status, Ports, Git & Container Overview" }
     "10" = @{ Action = "gcp-auth";         Category = "Main";        Desc = "Get GCP OAuth Access & Refresh Token (gcp_auth_token.py)" }
+    "11" = @{ Action = "setup-venv";       Category = "Maintenance"; Desc = "Install Python dependencies into enterprise-rag .venv" }
 
-    "11" = @{ Action = "open-urls";        Category = "Maintenance"; Desc = "Open Active Web Dashboards in Browser" }
-    "12" = @{ Action = "healthz";          Category = "Maintenance"; Desc = "Run Automated Health Check on Running Services" }
-    "13" = @{ Action = "skillguard-scan";  Category = "Maintenance"; Desc = "Scan Discovered Global & Project Skills" }
-    "14" = @{ Action = "skillguard-check"; Category = "Maintenance"; Desc = "Check Skill Conflicts & Predict Problems" }
-    "15" = @{ Action = "skillguard-ui";    Category = "Maintenance"; Desc = "Launch SkillGuard Web Dashboard (:8765)" }
-    "16" = @{ Action = "ingest";           Category = "Maintenance"; Desc = "Run Document Ingestion Pipeline" }
-    "17" = @{ Action = "clean";            Category = "Maintenance"; Desc = "Safely Prune node_modules & pycache to clean c:\src and d:\src" }
-    "18" = @{ Action = "credits";          Category = "Maintenance"; Desc = "Check API Credit Balances for OpenAI, Gemini & OpenRouter" }
-    "19" = @{ Action = "clear";            Category = "Maintenance"; Desc = "Reset / Clear Console Screen" }
+    "12" = @{ Action = "open-urls";        Category = "Maintenance"; Desc = "Open Active Web Dashboards in Browser" }
+    "13" = @{ Action = "healthz";          Category = "Maintenance"; Desc = "Run Automated Health Check on Running Services" }
+    "14" = @{ Action = "skillguard-scan";  Category = "Maintenance"; Desc = "Scan Discovered Global & Project Skills" }
+    "15" = @{ Action = "skillguard-check"; Category = "Maintenance"; Desc = "Check Skill Conflicts & Predict Problems" }
+    "16" = @{ Action = "skillguard-ui";    Category = "Maintenance"; Desc = "Launch SkillGuard Web Dashboard (:8765)" }
+    "17" = @{ Action = "ingest";           Category = "Maintenance"; Desc = "Run Document Ingestion Pipeline" }
+    "18" = @{ Action = "clean";            Category = "Maintenance"; Desc = "Safely Prune node_modules & pycache to clean c:\src and d:\src" }
+    "19" = @{ Action = "credits";          Category = "Maintenance"; Desc = "Check API Credit Balances for OpenAI, Gemini & OpenRouter" }
+    "20" = @{ Action = "clear";            Category = "Maintenance"; Desc = "Reset / Clear Console Screen" }
 }
 
 function Show-Header {
@@ -414,6 +437,7 @@ function Show-Help {
     Write-Host "  ollama             Run local DeepSeek model (deepseek-r1:8b --verbose)"
 
     Write-Host "`nWorkspace Maintenance:" -ForegroundColor Green
+    Write-Host "  setup-venv         Install Python dependencies into enterprise-rag .venv"
     Write-Host "  clean              Safely prune node_modules & pycache to clean c:\src and d:\src (excludes .venv)"
     Write-Host "  credits            Check API credit balances for OpenAI, Gemini, and OpenRouter"
     Write-Host "  c, clear, cls, reset Reset / clear the console screen"
@@ -668,10 +692,19 @@ function Invoke-WorkspaceAction {
         Write-Host "Docs: http://127.0.0.1:8001/docs" -ForegroundColor Cyan
         Write-Host "Health: http://127.0.0.1:8001/healthz | http://127.0.0.1:8001/readyz`n" -ForegroundColor DarkGray
         $workDir = "$WorkspaceRoot\enterprise-rag-pgvector-rbac"
+
+        # Pre-flight: verify uvicorn is installed in the target venv
+        & $PythonCmd -c "import uvicorn" 2>$null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "[ERROR] uvicorn is not installed in $PythonCmd" -ForegroundColor Red
+            Write-Host "Run: .\poc\run.ps1 setup-venv  (installs dependencies into $VenvDir)" -ForegroundColor Yellow
+            return
+        }
+
         $apiArgs = @("--no-use-colors")
         if ($ExtraArgs) { $apiArgs += $ExtraArgs }
         $argStr = ($apiArgs | ForEach-Object { "'$_'" }) -join " "
-        $cmd = "uv run --with ruff uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload $argStr"
+        $cmd = "& '$VenvPython' -m uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload $argStr"
         $apiProc = Start-ServiceConsole -Title "FastAPI-8001" -WorkingDirectory $workDir -Command $cmd
         Register-BackgroundService -Name "FastAPI-8001" -Process $apiProc -Port 8001
         if (Wait-PortListening -Port 8001 -TimeoutSec 15) {
@@ -685,6 +718,15 @@ function Invoke-WorkspaceAction {
         Show-Header "Starting Streamlit UI (Port 8501)" "Green"
         Write-Host "URL: http://localhost:8501`n" -ForegroundColor Cyan
         $workDir = "$WorkspaceRoot\enterprise-rag-pgvector-rbac"
+
+        # Pre-flight: verify streamlit is installed in the target venv
+        & $PythonCmd -c "import streamlit" 2>$null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "[ERROR] Streamlit is not installed in $PythonCmd" -ForegroundColor Red
+            Write-Host "Run: .\poc\run.ps1 setup-venv  (installs dependencies into $VenvDir)" -ForegroundColor Yellow
+            return
+        }
+
         $uiArgs = @("--server.runOnSave", "true")
         if ($ExtraArgs) { $uiArgs += $ExtraArgs }
         $argStr = ($uiArgs | ForEach-Object { "'$_'" }) -join " "
@@ -724,9 +766,15 @@ function Invoke-WorkspaceAction {
             $mcpProc = Start-ServiceConsole -Title "FastMCP-8000" -WorkingDirectory $workDir -Command $mcpCmd
             Register-BackgroundService -Name "FastMCP-8000" -Process $mcpProc -Port 8000
             Write-Host "[OK] FastMCP Gateway (HTTP :8000) launched in new console." -ForegroundColor Green
-            Start-Sleep -Seconds 2
+            if (-not (Wait-PortListening -Port 8000 -TimeoutSec 15)) {
+                Write-Host "[WARN] FastMCP Gateway on port 8000 is not listening yet; the Inspector may fail to connect." -ForegroundColor Yellow
+            }
         }
         # Launch inspector via direct command in a new console
+        $npxCheck = Get-Command npx -ErrorAction SilentlyContinue
+        if (-not $npxCheck) {
+            Write-Host "[WARN] npx/npm not found; FastMCP Inspector cannot launch. Install Node.js to enable it." -ForegroundColor Yellow
+        }
         $inspectorArgs = @("http://127.0.0.1:8000/mcp")
         if ($ExtraArgs) { $inspectorArgs += $ExtraArgs }
         $inspArgStr = ($inspectorArgs | ForEach-Object { "'$_'" }) -join " "
@@ -988,6 +1036,7 @@ function Invoke-WorkspaceAction {
         $Endpoints = @(
             @{ Name = "FastAPI Healthz";        Url = "http://localhost:8001/healthz"; Expected = 200 }
             @{ Name = "FastAPI Readyz";         Url = "http://localhost:8001/readyz";  Expected = 200 }
+            @{ Name = "FastAPI Incidents Intake"; Url = "http://localhost:8001/api/v1/incidents"; Expected = 405 }
             @{ Name = "FastAPI OpenAPI Schema"; Url = "http://localhost:8001/docs";    Expected = 200 }
             @{ Name = "Streamlit UI";           Url = "http://localhost:8501";        Expected = 200 }
             @{ Name = "Abyssium Studio (Vite)"; Url = "http://localhost:5173";        Expected = 200 }
@@ -1056,8 +1105,35 @@ function Invoke-WorkspaceAction {
             if (Test-Path $ollamaScript) {
                 & $ollamaScript
             } else {
+                $ollamaCmd = Get-Command ollama -ErrorAction SilentlyContinue
+                if (-not $ollamaCmd) {
+                    Write-Host "[ERROR] 'ollama' is not installed or not in PATH. Install Ollama from https://ollama.com" -ForegroundColor Red
+                    return
+                }
                 ollama run deepseek-r1:8b --verbose
             }
+        }
+    }
+
+    # -------------------------------------------------------------
+    # Setup Python Virtual Environment
+    # -------------------------------------------------------------
+    "setup-venv" {
+        Show-Header "Installing Python Dependencies into enterprise-rag .venv" "Green"
+        $workDir = "$WorkspaceRoot\enterprise-rag-pgvector-rbac"
+        $reqFile = Join-Path $workDir "requirements.txt"
+        if (-not (Test-Path $reqFile)) {
+            Write-Host "requirements.txt not found at $reqFile" -ForegroundColor Red
+            return
+        }
+        Write-Host "Target venv: $VenvPython" -ForegroundColor Cyan
+        Write-Host "Requirements: $reqFile" -ForegroundColor Cyan
+        & $VenvPython -m pip install --upgrade pip 2>$null
+        & $VenvPython -m pip install -r $reqFile
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host "[OK] Dependencies installed into enterprise-rag .venv." -ForegroundColor Green
+        } else {
+            Write-Host "[WARN] pip install exited with code $LASTEXITCODE." -ForegroundColor Yellow
         }
     }
 
@@ -1316,7 +1392,7 @@ function Invoke-WorkspaceAction {
             Write-Host "[ERROR] Script not found: $gcpScript" -ForegroundColor Red
             return
         }
-        python $gcpScript
+        & $PythonCmd $gcpScript
     }
     { $_ -in "credits", "balance", "billing" } {
         Show-Header "API Credit & Balance Summary (OpenAI, Gemini, OpenRouter)" "Cyan"
