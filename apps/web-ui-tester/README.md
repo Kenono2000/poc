@@ -402,6 +402,68 @@ $resp | ConvertFrom-Json | Select-Object `
   @{N="rolled_back";E={$_.sdlc.rolled_back}}
 ```
 
+**New low-risk incident submission (repeat intake of the same payload):**
+
+```powershell
+$resp_new = curl -s -X POST http://localhost:8001/api/v1/incidents `
+  -H "Content-Type: application/json" `
+  -H "X-User-Roles: [\"engineer\"]" `
+  -d '{
+    "type": "bug",
+    "title": "Disable response caching on /health and /healthz probes",
+    "description": "Reverse proxies and CDNs can cache stale 200 responses from GET /health and GET /healthz in app/main.py. Add a Cache-Control: no-store response header via FastAPI Response parameter on both endpoints (keep the existing JSON response bodies unchanged), and add a unit test confirming both probes return no-store.",
+    "severity": "P2",
+    "service": "api-gateway",
+    "source": "alert"
+  }'
+
+$resp_new | ConvertFrom-Json | Select-Object `
+  status, incident_id, `
+  @{N="sdlc_status";E={$_.sdlc.status}}, `
+  @{N="risk_tier";E={$_.sdlc.approval_card.risk_tier}}, `
+  @{N="approval_status";E={$_.sdlc.approval_card.status}}
+```
+
+| Field | Expected value |
+|-------|---------------|
+| `status` | `accepted` |
+| `sdlc.status` | `completed` |
+| `sdlc.issue_id` | `1` |
+| `risk_tier` | `low_risk` |
+| `approval_status` | `auto_approved` |
+
+**Another incident submission variation — high-risk auth index (Phase 2 HITL):**
+
+```powershell
+$resp_variation = curl -s -X POST http://localhost:8001/api/v1/incidents `
+  -H "Content-Type: application/json" `
+  -H "X-User-Roles: [\"engineer\"]" `
+  -d '{
+    "type": "bug",
+    "title": "Add missing index on users.email for login lookup",
+    "description": "Add a GIN index on users.email in schema.sql to speed up login lookups under load.",
+    "severity": "P1",
+    "service": "auth",
+    "source": "alert"
+  }'
+
+$resp_variation | ConvertFrom-Json | Select-Object `
+  status, `
+  @{N="sdlc_status";E={$_.sdlc.status}}, `
+  @{N="risk_tier";E={$_.sdlc.approval_card.risk_tier}}, `
+  @{N="approval_status";E={$_.sdlc.approval_card.status}}, `
+  @{N="thread_id";E={$_.sdlc.thread_id}}, `
+  @{N="interrupted";E={$_.sdlc.interrupted}}
+```
+
+| Field | Expected value |
+|-------|---------------|
+| `status` | `accepted` |
+| `sdlc.status` | `pending_approval` |
+| `risk_tier` | `high_risk` |
+| `approval_status` | `pending_human_approval` |
+| `interrupted` | `true` |
+
 **Expected response (HTTP 200):**
 
 | Field | Expected value |
