@@ -28,15 +28,15 @@ Dual-mode Python Web UI automated testing tool powered by Playwright, pytest, Py
 - [11. Enterprise RAG Incident Intake SDLC Manual Test Case](#11-enterprise-rag-incident-intake-sdlc-manual-test-case)
   - [11.1. Overview](#111-overview)
   - [11.2. Prerequisites](#112-prerequisites)
-  - [11.3. Phase 1 — Low-Risk Incident (Auto-Approve → Commit/PR)](#113-phase-1--low-risk-incident-auto-approve--commitpr)
-  - [11.4. Phase 2 — High-Risk Incident (HITL Pause → Approve → PR)](#114-phase-2--high-risk-incident-hitl-pause--approve--pr)
-  - [11.5. Phase 3 — Inspect Investigation & Remediation Artifacts](#115-phase-3--inspect-investigation--remediation-artifacts)
-  - [11.6. Phase 4 — Negative / Edge Paths](#116-phase-4--negative--edge-paths)
-  - [11.7. Phase 5 — End-to-End Checklist](#117-phase-5--end-to-end-checklist)
+  - [11.3. Phase 1 Low-Risk Incident](#113-phase-1-low-risk-incident)
+  - [11.4. Phase 2 High-Risk Incident](#114-phase-2-high-risk-incident)
+  - [11.5. Phase 3 Inspect Investigation and Remediation Artifacts](#115-phase-3-inspect-investigation-and-remediation-artifacts)
+  - [11.6. Phase 4 Negative and Edge Paths](#116-phase-4-negative-and-edge-paths)
+  - [11.7. Phase 5 End-to-End Checklist](#117-phase-5-end-to-end-checklist)
   - [11.8. Environment Knobs](#118-environment-knobs)
 - [12. Companion Repository Test Suites](#12-companion-repository-test-suites)
-  - [12.1. Full workspace verification (single terminal)](#121-full-workspace-verification-single-terminal)
-  - [12.2. Cross-repo test relationships](#122-cross-repo-test-relationships)
+  - [12.1. Full Workspace Verification](#121-full-workspace-verification)
+  - [12.2. Cross-Repo Test Relationships](#122-cross-repo-test-relationships)
 ## 1. Architecture
 ### 1.1. Execution Flow
 ```mermaid
@@ -306,46 +306,6 @@ uv run pytest tests/test_schema_and_dsl.py -q
 uv run uitest validate tests/specs
 ```
 Current baseline: Ruff **All checks passed**, offline unit tests **11 passed**, and all 4 YAML specs validate cleanly.
-
-## 12. Companion Repository Test Suites
-
-The `web-ui-tester` is a companion tool in the `D:\src` workspace alongside `enterprise-rag-pgvector-rbac` and `quality-gate`. The table below summarizes the test commands and coverage from each companion repo so you can run the full workspace verification in one place.
-
-| Repository | Test command | Coverage / Result | Relevant to web-ui-tester |
-|------------|-------------|-------------------|---------------------------|
-| `enterprise-rag-pgvector-rbac` | `python -m pytest -q` | **473 passed** — offline config in `tests/conftest.py`; retry backoff mocked in `tests/test_utilities.py`; `tests/test_architectural_invariants.py` pins six invariants (in-DB RBAC, empty-role short-circuit, structural subtyping, loop-scoped pools, strict Pydantic, zero AST execution) | SDLC workflow (`agent/workflow.py`) that `/api/v1/incidents` triggers; auth deps (`app/auth/dependencies.py`) used for the `X-User-Roles` header in Phase 1/2 |
-| `quality-gate` | `python -m pytest tests/ -q` | **105 passed** — file executor `max_workers` capped to `len(file_meta)` in `quality_gate/pipeline.py` | Policy/guardrail contracts consumed by the RAG repo and its SDLC agents |
-| `quality-gate` | `ruff check --select E,W,F,I,B,S quality_gate/ tests/` | exit 0 | Same ruff selector set used by web-ui-tester (`E,W,F,I,B,S`) |
-| `quality-gate` | `quality-gate --prove` | Writes a passing `QualityProofAttestation` | Exit codes: `0` pass · `1` blocking findings · `2` config/policy error |
-
-### 12.1. Full workspace verification (single terminal)
-
-From `D:\src`:
-
-```powershell
-# 1. Enterprise RAG — 473 tests
-cd D:\src\enterprise-rag-pgvector-rbac
-python -m pytest -q
-
-# 2. Quality Gate — 105 tests + ruff
-cd D:\src\quality-gate
-python -m pytest tests/ -q
-ruff check --select E,W,F,I,B,S quality_gate/ tests/
-
-# 3. Web UI Tester — 11 offline unit tests + ruff + YAML validation
-cd D:\src\poc\apps\web-ui-tester
-uv run pytest tests/test_schema_and_dsl.py -q
-uv run --with ruff python -m ruff check --select E,W,F,I,B,S src pages tests
-uv run uitest validate tests/specs
-```
-
-### 12.2. Cross-repo test relationships
-
-- `web-ui-tester` specs (`tests/specs/`) target the Enterprise RAG Streamlit UI on `:8501` (see Section 6.2, Option B) — so the RAG repo must be running and its own test suite green before live UI specs are executed.
-- The `/api/v1/incidents` SDLC flow (Section 11) exercises `agent/workflow.py` in the RAG repo; `quality-gate` supplies the AST policy, secret scanning, and HITL approval contracts that guard that workflow.
-- All three repos use the same ruff strict selector set (`E,W,F,I,B,S`) for lint consistency.
-
-
 ## 11. Enterprise RAG Incident Intake SDLC Manual Test Case
 
 ### 11.1. Overview
@@ -387,7 +347,7 @@ curl -s http://localhost:8001/health
 
 Allowed roles for incident submission: `engineer`, `admin`, `executive`. A `guest` role receives `403`; no auth receives `401`.
 
-### 11.3. Phase 1 — Low-Risk Incident (Auto-Approve → Commit/PR)
+### 11.3. Phase 1 Low-Risk Incident
 **Goal:** Exercise the full SDLC machine autonomously with no human approval required.
 
 **Scenario:** P2 bug touching a low-risk file.
@@ -452,7 +412,7 @@ ls D:\src\enterprise-rag-pgvector-rbac\.agent\skills\hermes-inc-*-*\
 
 Expected: a new branch `fix-inc-<ID>` with commit `Implement #INC-<ID>: Fix hardcoded timeout in health checker`, plus a `SKILL.md` under `.agent\skills\`.
 
-### 11.4. Phase 2 — High-Risk Incident (HITL Pause → Approve → PR)
+### 11.4. Phase 2 High-Risk Incident
 **Goal:** Exercise Human-in-the-Loop on a protected path, observe `pending_approval`, then resume via `/api/v1/sdlc/approve`.
 
 High-risk prefixes (from `PolicyEngine.HIGH_RISK_PREFIXES`): `schema.sql`, `app/auth/`, `app/db/`, `Dockerfile`, `docker-compose.yml`.
@@ -533,7 +493,7 @@ git -C D:\src\enterprise-rag-pgvector-rbac show --stat HEAD
 
 Expected: `schema.sql` modified and committed on `fix-inc-<ID>`.
 
-### 11.5. Phase 3 — Inspect Investigation & Remediation Artifacts
+### 11.5. Phase 3 Inspect Investigation and Remediation Artifacts
 After either flow completes, examine these fields from the `/api/v1/incidents` response:
 
 | Field / Location | Meaning |
@@ -550,7 +510,7 @@ After either flow completes, examine these fields from the `/api/v1/incidents` r
 | `git show --stat HEAD` | Files changed by the remediation |
 | `.agent\skills\hermes-inc-*\SKILL.md` | Distilled remediation playbook |
 
-### 11.6. Phase 4 — Negative / Edge Paths
+### 11.6. Phase 4 Negative and Edge Paths
 | # | Test | Header / Body | Expected |
 |---|------|--------------|----------|
 | 4a | Forbidden role | `X-User-Roles: ["guest"]` | `403 Forbidden` |
@@ -570,7 +530,7 @@ curl -s -o nul -w "%{http_code}" -X POST http://localhost:8001/api/v1/incidents 
 # → 403
 ```
 
-### 11.7. Phase 5 — End-to-End Checklist
+### 11.7. Phase 5 End-to-End Checklist
 - [ ] `/health` returns 200 on `:8001`
 - [ ] Low-risk incident → `completed`, `auto_approved`, commit on `fix-inc-<ID>`
 - [ ] `SKILL.md` written under `.agent\skills\`
@@ -590,4 +550,40 @@ Set before starting uvicorn on port 8001:
 | `SDLC_TEST_TIMEOUT_SECONDS` | `30` | Per-pytest-run timeout |
 | `SDLC_WEBHOOK_TIMEOUT_SECONDS` | `420` | Overall incident-handling timeout |
 | `SDLC_DEFAULT_REPO` | `enterprise-rag-pgvector-rbac` | Repo name in GitHub PR payload |
+## 12. Companion Repository Test Suites
 
+The `web-ui-tester` is a companion tool in the `D:\src` workspace alongside `enterprise-rag-pgvector-rbac` and `quality-gate`. The table below summarizes the test commands and coverage from each companion repo so you can run the full workspace verification in one place.
+
+| Repository | Test command | Coverage / Result | Relevant to web-ui-tester |
+|------------|-------------|-------------------|---------------------------|
+| `enterprise-rag-pgvector-rbac` | `python -m pytest -q` | **473 passed** — offline config in `tests/conftest.py`; retry backoff mocked in `tests/test_utilities.py`; `tests/test_architectural_invariants.py` pins six invariants (in-DB RBAC, empty-role short-circuit, structural subtyping, loop-scoped pools, strict Pydantic, zero AST execution) | SDLC workflow (`agent/workflow.py`) that `/api/v1/incidents` triggers; auth deps (`app/auth/dependencies.py`) used for the `X-User-Roles` header in Phase 1/2 |
+| `quality-gate` | `python -m pytest tests/ -q` | **105 passed** — file executor `max_workers` capped to `len(file_meta)` in `quality_gate/pipeline.py` | Policy/guardrail contracts consumed by the RAG repo and its SDLC agents |
+| `quality-gate` | `ruff check --select E,W,F,I,B,S quality_gate/ tests/` | exit 0 | Same ruff selector set used by web-ui-tester (`E,W,F,I,B,S`) |
+| `quality-gate` | `quality-gate --prove` | Writes a passing `QualityProofAttestation` | Exit codes: `0` pass · `1` blocking findings · `2` config/policy error |
+
+### 12.1. Full Workspace Verification
+
+From `D:\src`:
+
+```powershell
+# 1. Enterprise RAG — 473 tests
+cd D:\src\enterprise-rag-pgvector-rbac
+python -m pytest -q
+
+# 2. Quality Gate — 105 tests + ruff
+cd D:\src\quality-gate
+python -m pytest tests/ -q
+ruff check --select E,W,F,I,B,S quality_gate/ tests/
+
+# 3. Web UI Tester — 11 offline unit tests + ruff + YAML validation
+cd D:\src\poc\apps\web-ui-tester
+uv run pytest tests/test_schema_and_dsl.py -q
+uv run --with ruff python -m ruff check --select E,W,F,I,B,S src pages tests
+uv run uitest validate tests/specs
+```
+
+### 12.2. Cross-Repo Test Relationships
+
+- `web-ui-tester` specs (`tests/specs/`) target the Enterprise RAG Streamlit UI on `:8501` (see Section 6.2, Option B) — so the RAG repo must be running and its own test suite green before live UI specs are executed.
+- The `/api/v1/incidents` SDLC flow (Section 11) exercises `agent/workflow.py` in the RAG repo; `quality-gate` supplies the AST policy, secret scanning, and HITL approval contracts that guard that workflow.
+- All three repos use the same ruff strict selector set (`E,W,F,I,B,S`) for lint consistency.
