@@ -464,6 +464,40 @@ $resp_variation | ConvertFrom-Json | Select-Object `
 | `approval_status` | `pending_human_approval` |
 | `interrupted` | `true` |
 
+**New low-risk incident submission (fresh intake):**
+
+```powershell
+$resp_fresh = curl -s -X POST http://localhost:8001/api/v1/incidents `
+  -H "Content-Type: application/json" `
+  -H "X-User-Roles: [\"engineer\"]" `
+  -d '{
+    "type": "bug",
+    "title": "Disable response caching on /health and /healthz probes",
+    "description": "Reverse proxies and CDNs can cache stale 200 responses from GET /health and GET /healthz in app/main.py. Add a Cache-Control: no-store response header via FastAPI Response parameter on both endpoints (keep the existing JSON response bodies unchanged), and add a unit test confirming both probes return no-store.",
+    "severity": "P2",
+    "service": "api-gateway",
+    "source": "alert"
+  }'
+
+$resp_fresh | ConvertFrom-Json | Select-Object `
+  status, incident_id, `
+  @{N="sdlc_status";E={$_.sdlc.status}}, `
+  @{N="risk_tier";E={$_.sdlc.approval_card.risk_tier}}, `
+  @{N="approval_status";E={$_.sdlc.approval_card.status}}, `
+  @{N="branch";E={$_.sdlc.branch}}, `
+  @{N="rolled_back";E={$_.sdlc.rolled_back}}
+```
+
+| Field | Expected value |
+|-------|---------------|
+| `status` | `accepted` |
+| `sdlc.status` | `completed` |
+| `sdlc.issue_id` | `1` |
+| `risk_tier` | `low_risk` |
+| `approval_status` | `auto_approved` |
+| `branch` | `feature/AGENT-1-disable-response-caching-on-health-and-h` |
+| `rolled_back` | `false` |
+
 **Expected response (HTTP 200):**
 
 | Field | Expected value |
