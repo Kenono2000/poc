@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import time
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,7 @@ from uitest.reporting.summary import RunSummary, TestResult, render_console_repo
 
 _SUMMARY_KEY = pytest.StashKey[RunSummary]()
 _START_TIME_KEY = pytest.StashKey[float]()
+_ACTIVE_CONFIG: pytest.Config | None = None
 
 
 class YAMLSpecItem(pytest.Item):
@@ -108,7 +110,19 @@ def pytest_collect_file(parent: pytest.Collector, file_path: Path) -> YAMLSpecFi
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
-    """Initialize RunSummary tracking on the pytest session config stash."""
+    """Initialize RunSummary tracking and assign per-worker RAG_UI_URL if configured."""
+    global _ACTIVE_CONFIG
+    _ACTIVE_CONFIG = session.config
+    urls_raw = os.environ.get("RAG_UI_URLS", "")
+    worker = os.environ.get("PYTEST_XDIST_WORKER", "")
+    if urls_raw and worker.startswith("gw"):
+        urls = [u.strip() for u in urls_raw.split(",") if u.strip()]
+        if urls:
+            try:
+                worker_idx = int(worker[2:])
+            except ValueError:
+                worker_idx = 0
+            os.environ["RAG_UI_URL"] = urls[worker_idx % len(urls)]
     session.config.stash[_SUMMARY_KEY] = RunSummary()
     session.config.stash[_START_TIME_KEY] = time.monotonic()
 
@@ -128,14 +142,17 @@ def _extract_error_line(report: pytest.TestReport) -> str:
 
 def pytest_runtest_logreport(report: pytest.TestReport) -> None:
     """Record per-test outcome and metadata into RunSummary."""
-    config = getattr(report, "_uitest_config", None)
-    if config is None:
+    config = _ACTIVE_CONFIG
+    if config is None or hasattr(config, "workerinput"):
         return
     summary = config.stash.get(_SUMMARY_KEY, None)
     if summary is None:
         return
 
-    meta = getattr(report, "_uitest_meta", {}) or {}
+    meta = getattr(report, "_uitest_meta", None)
+    if not meta:
+        props = dict(getattr(report, "user_properties", ()) or ())
+        meta = props.get("_uitest_meta", {}) or {}
     duration = round(float(getattr(report, "duration", 0.0)), 3)
 
     if report.when == "call":
@@ -204,26 +221,32 @@ def pytest_runtest_logreport(report: pytest.TestReport) -> None:
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[Any]) -> Any:
-    """Attach pytest config and YAML spec metadata to TestReport."""
+    """Attach serializable YAML spec metadata to TestReport (xdist-safe)."""
     outcome = yield
     report = outcome.get_result()
-    report._uitest_config = item.config
     spec = getattr(item, "spec", None)
     artifact_dir = ""
     if report.failed and report.when == "call":
         settings = UITestSettings()
         artifact_dir = str(settings.artifacts_dir / sanitize_artifact_name(item.nodeid))
-    report._uitest_meta = {
+    meta = {
         "spec_id": getattr(spec, "id", ""),
         "name": getattr(spec, "name", ""),
         "artifact_dir": artifact_dir,
     }
+    report._uitest_meta = meta
+    if report.when in {"call", "setup"}:
+        report.user_properties.append(("_uitest_meta", meta))
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     """Write artifacts/summary.json and print a Rich console report on exit."""
+    global _ACTIVE_CONFIG
+    if hasattr(session.config, "workerinput"):
+        return
     summary = session.config.stash.get(_SUMMARY_KEY, None)
     start_time = session.config.stash.get(_START_TIME_KEY, None)
+    _ACTIVE_CONFIG = None
     if summary is None:
         return
     if start_time is not None:

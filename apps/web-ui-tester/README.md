@@ -1,7 +1,44 @@
 # 🛡️ Web UI Tester
 Dual-mode Python Web UI automated testing tool powered by Playwright, pytest, Pydantic v2, and declarative YAML specs.
-**Navigation:** [1. Architecture](#1-architecture) | [2. Modules and Layout](#2-modules-and-layout) | [3. Test Case Specification](#3-test-case-specification) | [4. Authentication Strategy](#4-authentication-strategy) | [5. Configuration and Settings](#5-configuration-and-settings) | [6. Quick Start and Live Testing](#6-quick-start-and-live-testing) | [7. CLI Commands and Built-in Specs](#7-cli-commands-and-built-in-specs) | [8. Recording New UI Test Cases](#8-recording-new-ui-test-cases) | [9. Reporting Status and Artifacts](#9-reporting-status-and-artifacts) | [10. Reliability Lessons and Verification](#10-reliability-lessons-and-verification)
+## Table of Contents
+- [1. Architecture](#1-architecture)
+  - [1.1. Execution Flow](#11-execution-flow)
+  - [1.2. Technology Stack](#12-technology-stack)
+- [2. Modules and Layout](#2-modules-and-layout)
+- [3. Test Case Specification](#3-test-case-specification)
+  - [3.1. Authoring Modes](#31-authoring-modes)
+  - [3.2. Locator Priority](#32-locator-priority)
+  - [3.3. Example YAML Spec](#33-example-yaml-spec)
+- [4. Authentication Strategy](#4-authentication-strategy)
+  - [4.1. Auth Flow](#41-auth-flow)
+  - [4.2. Auth Methods](#42-auth-methods)
+- [5. Configuration and Settings](#5-configuration-and-settings)
+- [6. Quick Start and Live Testing](#6-quick-start-and-live-testing)
+  - [6.1. One-Time Setup](#61-one-time-setup)
+  - [6.2. Live Test Scenarios](#62-live-test-scenarios)
+  - [6.3. Sample Console Report](#63-sample-console-report)
+- [7. CLI Commands and Built-in Specs](#7-cli-commands-and-built-in-specs)
+  - [7.1. CLI Commands](#71-cli-commands)
+  - [7.2. Built-in Specs](#72-built-in-specs)
+- [8. Recording New UI Test Cases](#8-recording-new-ui-test-cases)
+- [9. Reporting Status and Artifacts](#9-reporting-status-and-artifacts)
+- [10. Reliability Lessons and Verification](#10-reliability-lessons-and-verification)
+  - [10.1. Reliability Lessons](#101-reliability-lessons)
+  - [10.2. Verification Commands](#102-verification-commands)
+- [11. Enterprise RAG Incident Intake SDLC Manual Test Case](#11-enterprise-rag-incident-intake-sdlc-manual-test-case)
+  - [11.1. Overview](#111-overview)
+  - [11.2. Prerequisites](#112-prerequisites)
+  - [11.3. Phase 1 — Low-Risk Incident (Auto-Approve → Commit/PR)](#113-phase-1--low-risk-incident-auto-approve--commitpr)
+  - [11.4. Phase 2 — High-Risk Incident (HITL Pause → Approve → PR)](#114-phase-2--high-risk-incident-hitl-pause--approve--pr)
+  - [11.5. Phase 3 — Inspect Investigation & Remediation Artifacts](#115-phase-3--inspect-investigation--remediation-artifacts)
+  - [11.6. Phase 4 — Negative / Edge Paths](#116-phase-4--negative--edge-paths)
+  - [11.7. Phase 5 — End-to-End Checklist](#117-phase-5--end-to-end-checklist)
+  - [11.8. Environment Knobs](#118-environment-knobs)
+- [12. Companion Repository Test Suites](#12-companion-repository-test-suites)
+  - [12.1. Full workspace verification (single terminal)](#121-full-workspace-verification-single-terminal)
+  - [12.2. Cross-repo test relationships](#122-cross-repo-test-relationships)
 ## 1. Architecture
+### 1.1. Execution Flow
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 15, 'rankSpacing': 25, 'padding': 8}}}%%
 flowchart TB
@@ -40,6 +77,7 @@ flowchart TB
     classDef layer fill:#0f1623,stroke:#06b6d4,color:#e2e8f0
     class CLI,Specs,POM,Cfg,Parser,Plugin,Auth,PW,Assert,Hooks,Summary,Reports,Gate layer
 ```
+### 1.2. Technology Stack
 | Layer | Recommended Technology | Rationale |
 | :--- | :--- | :--- |
 | Browser Automation | `playwright` (sync API) | Built-in auto-waiting, network interception, trace viewer, multi-browser support, and isolated `BrowserContext` per test. |
@@ -73,12 +111,13 @@ flowchart TB
 | `tests/test_schema_and_dsl.py` | Offline unit tests for schema validation, interpolation, locators, runner dispatch, auth TTL, and summary plugin hooks. |
 ## 3. Test Case Specification
 Every UI test case is structured into four canonical parts: **Metadata** (`id`, `name`, `tags`, `timeout_ms`), **Preconditions** (`base_url`, `auth` role, `params`), **Steps** (ordered actions), and **Assertions** (expected outcomes).
+### 3.1. Authoring Modes
 | Authoring Mode | Best For | Key Tradeoff |
 | :--- | :--- | :--- |
 | Declarative YAML (`tests/specs/*.yaml`) | Smoke tests, mixed dev/QA teams, AI-generated specs | Strict Pydantic schema validation before execution; easy to diff in Git. |
 | Python Page Object Model (`pages/` + `tests/test_*.py`) | Complex flows, loops, API setup/teardown | Full IDE autocomplete and debugging; no DSL parser overhead. |
 | BDD / Gherkin (`pytest-bdd`) | Business/product stakeholder collaboration | Optional plain-English layer over the same Playwright runner. |
-
+### 3.2. Locator Priority
 | Priority | `by` Strategy | YAML Example | Stability |
 | :--- | :--- | :--- | :--- |
 | 1 | `role` | `{ by: role, value: button, name: "Sign in", exact: true }` | Highest (matches accessibility tree) |
@@ -87,6 +126,7 @@ Every UI test case is structured into four canonical parts: **Metadata** (`id`, 
 | 4 | `testid` | `{ by: testid, value: "stChatInputTextArea" }` | High (explicit UI contract) |
 | 5 | `text` | `{ by: text, value: "Response Streaming", nth: -1 }` | Medium (use `nth: -1` for latest repeated element) |
 | 6 | `css` / `xpath` | `{ by: css, value: "#submit" }` | Lowest (last resort only) |
+### 3.3. Example YAML Spec
 ```yaml
 id: TC-AUTH-001
 name: Successful user login
@@ -108,6 +148,7 @@ assertions:
 ```
 Placeholder rules: `${ENV_VAR}` resolves from OS env vars, `.env`, or `UITEST_BASE_URL` default; `${params.key}` resolves from each entry in `params` (works in `step.value`, `assertion.value`, `locator.value`, and `locator.name`).
 ## 4. Authentication Strategy
+### 4.1. Auth Flow
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 15, 'rankSpacing': 25, 'padding': 8}}}%%
 flowchart TB
@@ -127,6 +168,7 @@ flowchart TB
     classDef box fill:#0f1623,stroke:#06b6d4,color:#e2e8f0
     class Env,Auth,State,T1,T2,T3,C1,C2,C3 box
 ```
+### 4.2. Auth Methods
 | Auth Method | Recommended Pattern |
 | :--- | :--- |
 | Form / Session Cookie | Authenticate once per role via API (`POST /api/login`) or one UI login, save `context.storage_state(path=...)`, and reuse across fresh `BrowserContext`s. |
@@ -158,6 +200,7 @@ TEST_USER=alice@example.com
 TEST_PASSWORD=change-me
 ```
 ## 6. Quick Start and Live Testing
+### 6.1. One-Time Setup
 One-time setup (run once in `d:\src\poc\apps\web-ui-tester`):
 ```powershell
 cd d:\src\poc\apps\web-ui-tester
@@ -165,6 +208,7 @@ uv sync --extra dev
 uv run playwright install chromium
 Copy-Item .env.example .env
 ```
+### 6.2. Live Test Scenarios
 | Option | Step | Terminal | Command |
 | :--- | :--- | :--- | :--- |
 | **A: Local demo app** | 1. Start demo website on `:3000` | Terminal 1 | `cd d:\src\poc\apps\web-ui-tester; uv run python tests\demo_app.py` |
@@ -172,7 +216,7 @@ Copy-Item .env.example .env
 | **B: Enterprise RAG UI** | 1. Start Streamlit Dev Simulator on `:8501` | Terminal 1 | `cd d:\src\enterprise-rag-pgvector-rbac; $env:REQUIRE_GOOGLE_AUTH="false"; uv run streamlit run streamlit_app.py --server.port 8501 --server.headless true` |
 | **B: Enterprise RAG UI** | 2. Run login + chat E2E test (`enterprise_rag_chat_submit.yaml`) | Terminal 2 | `cd d:\src\poc\apps\web-ui-tester; $env:RAG_UI_URL="http://localhost:8501"; $env:UITEST_HEADLESS="false"; $env:UITEST_SLOW_MO_MS="400"; $env:UITEST_PAUSE_SECONDS="10"; uv run uitest run tests/specs/enterprise_rag_chat_submit.yaml` |
 | **C: Unattended E2E** | Start Streamlit, wait for `/_stcore/health`, run `rag and dev-auth` headless, stop server | Single terminal | `cd d:\src\poc\apps\web-ui-tester; .\tests\run_rag_e2e.ps1` |
-
+### 6.3. Sample Console Report
 Sample console test result report (rendered automatically by `render_console_report()` after every run):
 ```text
 ╭────────────────────────────── Web UI Tester Summary ──────────────────────────────╮
@@ -189,6 +233,7 @@ Summary JSON: artifacts\summary.json
 Inspect trace: uv run playwright show-trace artifacts\...\trace.zip
 ```
 ## 7. CLI Commands and Built-in Specs
+### 7.1. CLI Commands
 | Task | Command (run inside `d:\src\poc\apps\web-ui-tester`) |
 | :--- | :--- |
 | Lint (Ruff) | `uv run --with ruff python -m ruff check --select E,W,F,I,B,S src pages tests` |
@@ -206,7 +251,7 @@ Inspect trace: uv run playwright show-trace artifacts\...\trace.zip
 | Generate JUnit XML | `uv run pytest tests/specs -p uitest.pytest_plugin --junitxml=artifacts/junit.xml` |
 | Inspect failure trace | `uv run playwright show-trace artifacts\<test-name>\trace.zip` |
 | Clear cached auth state | `uv run uitest clear-auth --role admin` (omit `--role` to clear all) |
-
+### 7.2. Built-in Specs
 | Spec File | ID | Markers | Target Requirement |
 | :--- | :--- | :--- | :--- |
 | `tests/specs/example_login.yaml` | `TC-AUTH-001` | `smoke`, `auth` | `tests/demo_app.py` on `:3000` |
@@ -242,6 +287,7 @@ Each YAML spec executes as a `YAMLSpecItem` inside pytest: **PASS (`.`)** when a
 | Playwright trace | On failure (auto) | `artifacts/<test-name>/trace.zip` | Interactive DOM, console, and network timeline. |
 | Console errors | On failure (if any) | `artifacts/<test-name>/console_errors.txt` | Browser console errors and uncaught `pageerror` messages. |
 ## 10. Reliability Lessons and Verification
+### 10.1. Reliability Lessons
 | Issue Encountered | Root Cause | Solution Applied |
 | :--- | :--- | :--- |
 | `KeyError: 'UITEST_BASE_URL'` | `interpolate_value()` only read `os.environ`. | Added `UITestSettings.runtime_env()` merging `.env` + settings defaults + `os.environ`. |
@@ -253,9 +299,295 @@ Each YAML spec executes as a `YAMLSpecItem` inside pytest: **PASS (`.`)** when a
 | False pass when LLM errored | Only asserting prompt visibility missed runtime errors. | Assert `"Response Streaming"` visible and `stException`, `stAlertContentError`, `"Access Denied / Not Found"`, `"Token Quota Exceeded / Turn-Off Active"`, and `"No authorized documentation found"` hidden. |
 | Deprecated model caught live (`404 gpt-5-mini`) | `enterprise-rag-pgvector-rbac` defaulted to deprecated `gpt-5-mini`. | Updated `app/config.py`, `app/db/llm.py`, `app/db/manager.py`, `streamlit_app.py`, and tests to `gpt-5.4-mini`. |
 | Browser closed too fast for visual inspection | Playwright closes immediately after the last assertion. | Added `UITEST_PAUSE_SECONDS` (active only when `UITEST_HEADLESS=false`). |
+### 10.2. Verification Commands
 ```powershell
 uv run --with ruff python -m ruff check --select E,W,F,I,B,S src pages tests
 uv run pytest tests/test_schema_and_dsl.py -q
 uv run uitest validate tests/specs
 ```
 Current baseline: Ruff **All checks passed**, offline unit tests **11 passed**, and all 4 YAML specs validate cleanly.
+
+## 12. Companion Repository Test Suites
+
+The `web-ui-tester` is a companion tool in the `D:\src` workspace alongside `enterprise-rag-pgvector-rbac` and `quality-gate`. The table below summarizes the test commands and coverage from each companion repo so you can run the full workspace verification in one place.
+
+| Repository | Test command | Coverage / Result | Relevant to web-ui-tester |
+|------------|-------------|-------------------|---------------------------|
+| `enterprise-rag-pgvector-rbac` | `python -m pytest -q` | **473 passed** — offline config in `tests/conftest.py`; retry backoff mocked in `tests/test_utilities.py`; `tests/test_architectural_invariants.py` pins six invariants (in-DB RBAC, empty-role short-circuit, structural subtyping, loop-scoped pools, strict Pydantic, zero AST execution) | SDLC workflow (`agent/workflow.py`) that `/api/v1/incidents` triggers; auth deps (`app/auth/dependencies.py`) used for the `X-User-Roles` header in Phase 1/2 |
+| `quality-gate` | `python -m pytest tests/ -q` | **105 passed** — file executor `max_workers` capped to `len(file_meta)` in `quality_gate/pipeline.py` | Policy/guardrail contracts consumed by the RAG repo and its SDLC agents |
+| `quality-gate` | `ruff check --select E,W,F,I,B,S quality_gate/ tests/` | exit 0 | Same ruff selector set used by web-ui-tester (`E,W,F,I,B,S`) |
+| `quality-gate` | `quality-gate --prove` | Writes a passing `QualityProofAttestation` | Exit codes: `0` pass · `1` blocking findings · `2` config/policy error |
+
+### 12.1. Full workspace verification (single terminal)
+
+From `D:\src`:
+
+```powershell
+# 1. Enterprise RAG — 473 tests
+cd D:\src\enterprise-rag-pgvector-rbac
+python -m pytest -q
+
+# 2. Quality Gate — 105 tests + ruff
+cd D:\src\quality-gate
+python -m pytest tests/ -q
+ruff check --select E,W,F,I,B,S quality_gate/ tests/
+
+# 3. Web UI Tester — 11 offline unit tests + ruff + YAML validation
+cd D:\src\poc\apps\web-ui-tester
+uv run pytest tests/test_schema_and_dsl.py -q
+uv run --with ruff python -m ruff check --select E,W,F,I,B,S src pages tests
+uv run uitest validate tests/specs
+```
+
+### 12.2. Cross-repo test relationships
+
+- `web-ui-tester` specs (`tests/specs/`) target the Enterprise RAG Streamlit UI on `:8501` (see Section 6.2, Option B) — so the RAG repo must be running and its own test suite green before live UI specs are executed.
+- The `/api/v1/incidents` SDLC flow (Section 11) exercises `agent/workflow.py` in the RAG repo; `quality-gate` supplies the AST policy, secret scanning, and HITL approval contracts that guard that workflow.
+- All three repos use the same ruff strict selector set (`E,W,F,I,B,S`) for lint consistency.
+
+
+## 11. Enterprise RAG Incident Intake SDLC Manual Test Case
+
+### 11.1. Overview
+End-to-end manual test for `POST /api/v1/incidents` on the Enterprise Zero-Trust RAG API (`http://localhost:8001`). Every submission (bug / feature / incident) triggers the LangGraph SDLC patch pipeline:
+
+- **Investigate:** Architect proposes patches → Cross-Model Judge audits → Test-Triager runs pytest
+- **Remediate:** Self-healing repair loop (max 1 attempt) → rollback on stagnation
+- **Code change + PR:** Auto-commit + optional GitHub PR (low-risk), or Human-in-the-Loop pause then resume via `/api/v1/sdlc/approve` (high-risk)
+
+### 11.2. Prerequisites
+Run the setup script (from `D:\src\enterprise-rag-pgvector-rbac`):
+
+```powershell
+cd D:\src\enterprise-rag-pgvector-rbac
+.\start-sdlc-demo.ps1
+```
+
+Or set up manually:
+
+```powershell
+git checkout main
+git pull origin main
+$env:REQUIRE_GOOGLE_AUTH="false"
+$env:SDLC_PUSH="false"
+$env:SDLC_MAX_REPAIRS="1"
+$env:SDLC_TEST_TIMEOUT_SECONDS="30"
+$env:SDLC_WEBHOOK_TIMEOUT_SECONDS="420"
+$env:SDLC_DEFAULT_REPO="enterprise-rag-pgvector-rbac"
+python -m uvicorn app.main:app --port 8001
+```
+
+Verify the service is up:
+
+```powershell
+curl -s http://localhost:8001/health
+```
+
+**Auth header** (required on every request below): `X-User-Roles: ["engineer"]`
+
+Allowed roles for incident submission: `engineer`, `admin`, `executive`. A `guest` role receives `403`; no auth receives `401`.
+
+### 11.3. Phase 1 — Low-Risk Incident (Auto-Approve → Commit/PR)
+**Goal:** Exercise the full SDLC machine autonomously with no human approval required.
+
+**Scenario:** P2 bug touching a low-risk file.
+
+Submit the incident:
+
+```powershell
+$resp = curl -s -X POST http://localhost:8001/api/v1/incidents `
+  -H "Content-Type: application/json" `
+  -H "X-User-Roles: [\"engineer\"]" `
+  -d '{
+    "type": "bug",
+    "title": "Fix hardcoded timeout in health checker",
+    "description": "The /health endpoint returns 503 when the DB is slow because the timeout is hardcoded to 1 second. Make it configurable via an env var with a 5s default.",
+    "severity": "P2",
+    "service": "api-gateway",
+    "source": "alert"
+  }'
+
+$resp | ConvertFrom-Json | Select-Object `
+  status, incident_id, `
+  @{N="sdlc_status";E={$_.sdlc.status}}, `
+  @{N="risk_tier";E={$_.sdlc.approval_card.risk_tier}}, `
+  @{N="approval_status";E={$_.sdlc.approval_card.status}}, `
+  @{N="pr_url";E={$_.sdlc.pull_request_url}}, `
+  @{N="branch";E={$_.sdlc.branch}}
+```
+
+**Expected response (HTTP 200):**
+
+| Field | Expected value |
+|-------|---------------|
+| `status` | `accepted` |
+| `sdlc.status` | `completed` |
+| `risk_tier` | `low_risk` |
+| `approval_status` | `auto_approved` |
+| `pull_request_url` | `null` (unless `SDLC_PUSH=true` + `GITHUB_TOKEN`) |
+| `branch` | `fix-inc-<ID>` |
+
+**Watch the uvicorn console** for one line per LangGraph node:
+
+```
+[SDLC] 1. initialize | Parsing event, checking policy, resolving active branch
+[SDLC] 2. propose_patches | Calling LLM to propose patches
+[SDLC] 3. apply_patches | Applying 1 patch(es)
+[SDLC] 4. audit_patches | Running Cross-Model Judge on applied patches
+[SDLC] 5. run_tests | Attempt 1/1
+[SDLC] 7. synthesize_hermes_skill | Synthesizing SKILL.md and RL trajectory
+[SDLC] 8. finalize | tests_passed=True
+```
+
+**Verify the code change on disk:**
+
+```powershell
+git -C D:\src\enterprise-rag-pgvector-rbac branch --list "fix-inc-*"
+git -C D:\src\enterprise-rag-pgvector-rbac log --oneline -3
+git -C D:\src\enterprise-rag-pgvector-rbac diff HEAD~1 --stat
+
+# Hermes skill artifact synthesized
+ls D:\src\enterprise-rag-pgvector-rbac\.agent\skills\hermes-inc-*-*\
+```
+
+Expected: a new branch `fix-inc-<ID>` with commit `Implement #INC-<ID>: Fix hardcoded timeout in health checker`, plus a `SKILL.md` under `.agent\skills\`.
+
+### 11.4. Phase 2 — High-Risk Incident (HITL Pause → Approve → PR)
+**Goal:** Exercise Human-in-the-Loop on a protected path, observe `pending_approval`, then resume via `/api/v1/sdlc/approve`.
+
+High-risk prefixes (from `PolicyEngine.HIGH_RISK_PREFIXES`): `schema.sql`, `app/auth/`, `app/db/`, `Dockerfile`, `docker-compose.yml`.
+
+**Step 2.1 — Submit the high-risk incident:**
+
+```powershell
+$resp2 = curl -s -X POST http://localhost:8001/api/v1/incidents `
+  -H "Content-Type: application/json" `
+  -H "X-User-Roles: [\"engineer\"]" `
+  -d '{
+    "type": "bug",
+    "title": "Add missing index on users.email for login lookup",
+    "description": "Add a GIN index on users.email in schema.sql to speed up login lookups under load.",
+    "severity": "P1",
+    "service": "auth",
+    "source": "alert"
+  }'
+
+$threadId = ($resp2 | ConvertFrom-Json).sdlc.thread_id
+$patchSha = ($resp2 | ConvertFrom-Json).sdlc.approval_card.patch_sha256
+
+$resp2 | ConvertFrom-Json | Select-Object `
+  status, `
+  @{N="sdlc_status";E={$_.sdlc.status}}, `
+  @{N="risk_tier";E={$_.sdlc.approval_card.risk_tier}}, `
+  @{N="approval_status";E={$_.sdlc.approval_card.status}}, `
+  @{N="thread_id";E={$_.sdlc.thread_id}}, `
+  @{N="interrupted";E={$_.sdlc.interrupted}}
+```
+
+**Expected response (HTTP 200):**
+
+| Field | Expected value |
+|-------|---------------|
+| `sdlc.status` | `pending_approval` |
+| `risk_tier` | `high_risk` |
+| `approval_status` | `pending_human_approval` |
+| `interrupted` | `true` |
+
+The LangGraph `interrupt()` pauses execution inside `finalize()` **before** `git add/commit`. State is checkpointed under `thread_id`.
+
+**Step 2.2 — Approve via HITL endpoint:**
+
+```powershell
+$approveResp = curl -s -X POST http://localhost:8001/api/v1/sdlc/approve `
+  -H "Content-Type: application/json" `
+  -H "X-User-Roles: [\"engineer\"]" `
+  -d "{
+    `\"thread_id`\": `\"$threadId`\",
+    `\"human_approved`\": true,
+    `\"expected_patch_sha256`\": `\"$patchSha`\"
+  }"
+
+$approveResp | ConvertFrom-Json | Select-Object `
+  status, `
+  @{N="approval_status";E={$_.result.approval_card.status}}, `
+  @{N="pr_url";E={$_.result.pull_request_url}}, `
+  @{N="branch";E={$_.result.branch}}
+```
+
+**Expected response (HTTP 200):**
+
+| Field | Expected value |
+|-------|---------------|
+| `status` | `completed` |
+| `approval_status` | `auto_approved` |
+| `pull_request_url` | URL (if push enabled) or `null` |
+
+**To reject instead:** send `human_approved: false` → `status: "rejected"`, no commit/PR.
+
+**Step 2.3 — Verify on disk after approval:**
+
+```powershell
+git -C D:\src\enterprise-rag-pgvector-rbac log --oneline -3
+git -C D:\src\enterprise-rag-pgvector-rbac show --stat HEAD
+```
+
+Expected: `schema.sql` modified and committed on `fix-inc-<ID>`.
+
+### 11.5. Phase 3 — Inspect Investigation & Remediation Artifacts
+After either flow completes, examine these fields from the `/api/v1/incidents` response:
+
+| Field / Location | Meaning |
+|------------------|---------|
+| `sdlc.branch` | Git branch created (`fix-inc-<ID>`) |
+| `sdlc.crew_trace` | Architect → Judge → Triager task outcomes |
+| `sdlc.judge_verdict` | PASS/FAIL + rubric score + line references |
+| `sdlc.triage_summary` | pytest failure category / passing targets |
+| `sdlc.approval_card` | risk tier, affected files, `patch_sha256`, reason |
+| `sdlc.hermes_skill` | Portable `SKILL.md` playbook name/path |
+| `sdlc.hermes_trajectory` | ShareGPT RL conversation for training |
+| `sdlc.pull_request_url` | Proposed PR (only if pushed) |
+| `git log --oneline -3` | Commit `Implement #INC-<ID>: <title>` |
+| `git show --stat HEAD` | Files changed by the remediation |
+| `.agent\skills\hermes-inc-*\SKILL.md` | Distilled remediation playbook |
+
+### 11.6. Phase 4 — Negative / Edge Paths
+| # | Test | Header / Body | Expected |
+|---|------|--------------|----------|
+| 4a | Forbidden role | `X-User-Roles: ["guest"]` | `403 Forbidden` |
+| 4b | No auth header | omit header | `401 Unauthorized` |
+| 4c | Missing required fields | omit `title`/`description` | `422 Unprocessable` |
+| 4d | Invalid type | `"type": "outage"` | `422 Unprocessable` |
+| 4e | Extra unknown field | add `"junk": 1` | `422 Unprocessable` |
+| 4f | Workflow timeout | exceed 420s | `status: "timeout"` |
+
+**Example — 403 check:**
+
+```powershell
+curl -s -o nul -w "%{http_code}" -X POST http://localhost:8001/api/v1/incidents `
+  -H "Content-Type: application/json" `
+  -H "X-User-Roles: [\"guest\"]" `
+  -d '{"type":"bug","title":"x","description":"y"}'
+# → 403
+```
+
+### 11.7. Phase 5 — End-to-End Checklist
+- [ ] `/health` returns 200 on `:8001`
+- [ ] Low-risk incident → `completed`, `auto_approved`, commit on `fix-inc-<ID>`
+- [ ] `SKILL.md` written under `.agent\skills\`
+- [ ] High-risk incident → `pending_approval`, `pending_human_approval`
+- [ ] `POST /api/v1/sdlc/approve` with `human_approved: true` → `completed`, commit made
+- [ ] `POST /api/v1/sdlc/approve` with `human_approved: false` → `rejected`, no commit
+- [ ] Guest → `403`; no auth → `401`; bad payload → `422`
+
+### 11.8. Environment Knobs
+Set before starting uvicorn on port 8001:
+
+| Env var | Default | Effect |
+|---------|---------|--------|
+| `REQUIRE_GOOGLE_AUTH` | `false` | Enables dev `X-User-Roles` header auth |
+| `SDLC_PUSH` | `false` | If `true`, runs `git push` + calls GitHub to create PR (needs `GITHUB_TOKEN`) |
+| `SDLC_MAX_REPAIRS` | `1` | Max self-heal repair attempts |
+| `SDLC_TEST_TIMEOUT_SECONDS` | `30` | Per-pytest-run timeout |
+| `SDLC_WEBHOOK_TIMEOUT_SECONDS` | `420` | Overall incident-handling timeout |
+| `SDLC_DEFAULT_REPO` | `enterprise-rag-pgvector-rbac` | Repo name in GitHub PR payload |
+

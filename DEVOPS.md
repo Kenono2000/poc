@@ -1,31 +1,30 @@
 # DevOps Runbook
 Local AI services, container deployment, PostgreSQL upgrades, Windows diagnostics, Python/Git/Flutter tooling, and scraping/ingestion pipelines.
-**Navigation:**
-
+**Table of Contents:**
 - [1. Service Ports and Endpoints](#1-service-ports-and-endpoints)
 - [2. Local AI Models and Containers](#2-local-ai-models-and-containers)
-  - [Ollama Models](#ollama-models)
-  - [Ollama Install, Run and Health Test](#ollama-install-run-and-health-test)
-  - [PostgreSQL 17 with pgvector and CLI Connect](#postgresql-17-with-pgvector-and-cli-connect)
-  - [Jaeger All-in-One](#jaeger-all-in-one)
-  - [Open WebUI Update and Run](#open-webui-update-and-run)
-  - [Open WebUI Volume Backup and Restore](#open-webui-volume-backup-and-restore)
-  - [Docker WSL Disk Compaction](#docker-wsl-disk-compaction)
+  - [2.1 Ollama Models](#21-ollama-models)
+  - [2.2 Ollama Install, Run and Health Test](#22-ollama-install-run-and-health-test)
+  - [2.3 PostgreSQL 17 with pgvector and CLI Connect](#23-postgresql-17-with-pgvector-and-cli-connect)
+  - [2.4 Jaeger All-in-One](#24-jaeger-all-in-one)
+  - [2.5 Open WebUI Update and Run](#25-open-webui-update-and-run)
+  - [2.6 Open WebUI Volume Backup and Restore](#26-open-webui-volume-backup-and-restore)
+  - [2.7 Docker WSL Disk Compaction](#27-docker-wsl-disk-compaction)
 - [3. PostgreSQL Upgrade Runbook](#3-postgresql-upgrade-runbook)
 - [4. Windows File Operations and Lock Diagnostics](#4-windows-file-operations-and-lock-diagnostics)
-  - [Move and Force Delete](#move-and-force-delete)
-  - [Isolate Locked Items](#isolate-locked-items)
-  - [Find and Kill Locking Process](#find-and-kill-locking-process)
+  - [4.1 Move and Force Delete](#41-move-and-force-delete)
+  - [4.2 Isolate Locked Items](#42-isolate-locked-items)
+  - [4.3 Find and Kill Locking Process](#43-find-and-kill-locking-process)
 - [5. Environment, Python, Diagnostics, Git and Flutter](#5-environment-python-diagnostics-git-and-flutter)
-  - [Environment and Junctions](#environment-and-junctions)
-  - [Python with uv](#python-with-uv)
-  - [System Diagnostics](#system-diagnostics)
-  - [Git](#git)
-  - [Flutter](#flutter)
+  - [5.1 Environment and Junctions](#51-environment-and-junctions)
+  - [5.2 Python with uv](#52-python-with-uv)
+  - [5.3 System Diagnostics](#53-system-diagnostics)
+  - [5.4 Git](#54-git)
+  - [5.5 Flutter](#55-flutter)
 - [6. Scraping, Ingestion and Firebase Pipeline](#6-scraping-ingestion-and-firebase-pipeline)
-  - [Category List](#category-list)
-  - [Scrape and Combine per Category](#scrape-and-combine-per-category)
-  - [Ingest Combined JSON](#ingest-combined-json)
+  - [6.1 Category List](#61-category-list)
+  - [6.2 Scrape and Combine per Category](#62-scrape-and-combine-per-category)
+  - [6.3 Ingest Combined JSON](#63-ingest-combined-json)
 ## 1. Service Ports and Endpoints
 | Service | Host Port | Key Endpoints / Notes |
 | --- | --- | --- |
@@ -34,14 +33,14 @@ Local AI services, container deployment, PostgreSQL upgrades, Windows diagnostic
 | Jaeger UI | `16686` | Tracing UI; also binds `4317`/`4318` (OTLP), `9411` (Zipkin), `14268`, `14250`, UDP `5775`/`6831`/`6832`/`5778` |
 | Open WebUI | `3000` | Maps host `3000` → container `8080` |
 ## 2. Local AI Models and Containers
-### Ollama Models
+### 2.1 Ollama Models
 | Model | Profile |
 | --- | --- |
 | `llama3.2:1b` | Fastest / ultra-lightweight |
 | `phi:2.7b` | Low resource |
 | `gemma:2b` | Compact / edge |
 | `mistral:7b` | Balanced |
-### Ollama Install, Run and Health Test
+### 2.2 Ollama Install, Run and Health Test
 ```powershell
 # Upgrade host & run Ollama container
 winget upgrade Ollama.Ollama
@@ -53,28 +52,28 @@ docker exec -it ollama ollama pull llama3.2:1b
 $body = @{ model="llama3.2:1b"; messages=@(@{role="user"; content="Hello!"}); stream=$false } | ConvertTo-Json -Depth 5
 (Invoke-RestMethod -Uri "http://localhost:11434/api/chat" -Method Post -Body $body -ContentType "application/json").message.content
 ```
-### PostgreSQL 17 with pgvector and CLI Connect
+### 2.3 PostgreSQL 17 with pgvector and CLI Connect
 ```powershell
 docker run -d --name pgvector -e POSTGRES_USER=rag_user -e POSTGRES_PASSWORD=rag_password -e POSTGRES_DB=enterprise_rag -p 5432:5432 -v pgvector_data:/var/lib/postgresql/data pgvector/pgvector:pg17
 psql -h localhost -p 5432 -U rag_user -d enterprise_rag
 ```
-### Jaeger All-in-One
+### 2.4 Jaeger All-in-One
 ```powershell
 docker run -d --name jaeger -e COLLECTOR_ZIPKIN_HOST_PORT=:9411 -p 5775:5775/udp -p 6831:6831/udp -p 6832:6832/udp -p 5778:5778 -p 16686:16686 -p 4317:4317 -p 4318:4318 -p 14268:14268 -p 14250:14250 -p 9411:9411 jaegertracing/all-in-one:latest
 ```
-### Open WebUI Update and Run
+### 2.5 Open WebUI Update and Run
 ```powershell
 docker pull ghcr.io/open-webui/open-webui:main && docker stop open-webui && docker rm open-webui
 docker run -d -p 3000:8080 -v open-webui:/app/backend/data --name open-webui --restart always ghcr.io/open-webui/open-webui:main
 ```
-### Open WebUI Volume Backup and Restore
+### 2.6 Open WebUI Volume Backup and Restore
 ```powershell
 # Backup
 docker run --rm -v open-webui:/volume -v "${PWD}:/backup" alpine tar -czf /backup/open-webui-backup.tar.gz -C /volume .
 # Restore
 docker run --rm -v open-webui:/volume -v "${PWD}:/backup" alpine sh -c "tar -xzf /backup/open-webui-backup.tar.gz -C /volume"
 ```
-### Docker WSL Disk Compaction
+### 2.7 Docker WSL Disk Compaction
 Requires Hyper-V; Windows Home edition uses `diskpart`.
 ```powershell
 wsl --shutdown
@@ -92,19 +91,19 @@ Upgrade path: PostgreSQL 17 → 18. Keep the legacy volume until verified.
 | 6 | Verify | `docker exec -it pgvector psql -U rag_user -d enterprise_rag -c "SELECT version(); SELECT extversion FROM pg_extension WHERE extname = 'vector';"` |
 | 7 | Cleanup | `docker rm -f pg17-temp` |
 ## 4. Windows File Operations and Lock Diagnostics
-### Move and Force Delete
+### 4.1 Move and Force Delete
 ```powershell
 Move-Item -Path "C:\src" -Destination "D:"
 Test-Path "D:\src"
 Remove-Item -Path "C:\src" -Recurse -Force
 ```
-### Isolate Locked Items
+### 4.2 Isolate Locked Items
 Step out of the target path first.
 ```powershell
 cd C:\
 Get-ChildItem "C:\src" | ForEach-Object { try { Remove-Item $_.FullName -Recurse -Force -ErrorAction Stop } catch { Write-Host "LOCKED: $($_.FullName)" } }
 ```
-### Find and Kill Locking Process
+### 4.3 Find and Kill Locking Process
 GUI alternative: `resmon`.
 ```powershell
 winget install Microsoft.Sysinternals.Handle
@@ -112,7 +111,7 @@ handle.exe -accepteula "C:\src"
 Stop-Process -Id <PID> -Force
 ```
 ## 5. Environment, Python, Diagnostics, Git and Flutter
-### Environment and Junctions
+### 5.1 Environment and Junctions
 ```powershell
 # NTFS junction
 New-Item -ItemType Junction -Path "C:\Users\KenWong" -Target "C:\Users\Ken Wong"
@@ -123,7 +122,7 @@ New-Item -ItemType Junction -Path "C:\Users\KenWong" -Target "C:\Users\Ken Wong"
 - Cache environment variables:
   - `UV_CACHE_DIR` → `D:\uv-cache` (User)
   - `OLLAMA_MODELS` → `D:\AI_Models\Ollama` (User & Machine)
-### Python with uv
+### 5.2 Python with uv
 | Action | Command |
 | --- | --- |
 | Install dependencies | `uv pip install -r requirements.txt` |
@@ -134,7 +133,7 @@ New-Item -ItemType Junction -Path "C:\Users\KenWong" -Target "C:\Users\Ken Wong"
 # Test run
 uv run --with pytest --with ruff python -m pytest --basetemp=.pytest_tmp -q --tb=short
 ```
-### System Diagnostics
+### 5.3 System Diagnostics
 ```powershell
 # Windows
 Get-NetTCPConnection | Where-Object { $_.LocalPort -eq 8000 } | Select-Object LocalPort, OwningProcess
@@ -145,7 +144,7 @@ Get-Process | Sort-Object CPU -Descending | Select-Object -First 5 Name, Id, CPU
 lsof -i :3210
 ps -eo pid,comm,%cpu --sort=-%cpu | head -n 6
 ```
-### Git
+### 5.4 Git
 ```bash
 # Config & authorship
 git config --global core.longpaths true
@@ -162,12 +161,12 @@ git log --oneline --graph -20
 git remote -v
 git branch -vv
 ```
-### Flutter
+### 5.5 Flutter
 ```bash
 flutter pub get | flutter run -d chrome | flutter run -d web-server | flutter devices | flutter clean | flutter doctor
 ```
 ## 6. Scraping, Ingestion and Firebase Pipeline
-### Category List
+### 6.1 Category List
 ```powershell
 .\.venv\Scripts\Activate.ps1
 $categories = @(
@@ -211,7 +210,7 @@ $categories = @(
   "children-/-teens", "children", "preschool", "teens"
 )
 ```
-### Scrape and Combine per Category
+### 6.2 Scrape and Combine per Category
 ```powershell
 foreach ($cat in $categories) {
   $safeName = $cat -replace '[\/:*?"<>|]', '_'
@@ -222,7 +221,7 @@ foreach ($cat in $categories) {
   }
 }
 ```
-### Ingest Combined JSON
+### 6.3 Ingest Combined JSON
 ```powershell
 .\.venv\Scripts\Activate.ps1
 Get-ChildItem "C:\Users\Ken Wong\Downloads\output\*.json" | ForEach-Object {
