@@ -32,8 +32,10 @@ Dual-mode Python Web UI automated testing tool powered by Playwright, pytest, Py
   - [11.4. Phase 2 High-Risk Incident](#114-phase-2-high-risk-incident)
   - [11.5. Phase 3 Inspect Investigation and Remediation Artifacts](#115-phase-3-inspect-investigation-and-remediation-artifacts)
   - [11.6. Phase 4 Negative and Edge Paths](#116-phase-4-negative-and-edge-paths)
-  - [11.7. Phase 5 End-to-End Checklist](#117-phase-5-end-to-end-checklist)
-  - [11.8. Environment Knobs](#118-environment-knobs)
+  - [11.7. Phase 5 Patch Safety and Rollback Cases](#117-phase-5-patch-safety-and-rollback-cases)
+  - [11.8. Phase 6 End-to-End Checklist](#118-phase-6-end-to-end-checklist)
+  - [11.9. Environment Knobs](#119-environment-knobs)
+  - [11.10. Automated Regression Reference](#1110-automated-regression-reference)
 - [12. Companion Repository Test Suites](#12-companion-repository-test-suites)
   - [12.1. Full Workspace Verification](#121-full-workspace-verification)
   - [12.2. Cross-Repo Test Relationships](#122-cross-repo-test-relationships)
@@ -311,9 +313,23 @@ Current baseline: Ruff **All checks passed**, offline unit tests **11 passed**, 
 ### 11.1. Overview
 End-to-end manual test for `POST /api/v1/incidents` on the Enterprise Zero-Trust RAG API (`http://localhost:8001`). Every submission (bug / feature / incident) triggers the LangGraph SDLC patch pipeline:
 
-- **Investigate:** Architect proposes patches → Cross-Model Judge audits → Test-Triager runs pytest
-- **Remediate:** Self-healing repair loop (max 1 attempt) → rollback on stagnation
-- **Code change + PR:** Auto-commit + optional GitHub PR (low-risk), or Human-in-the-Loop pause then resume via `/api/v1/sdlc/approve` (high-risk)
+1. **Initialize:** parse the incident, fence untrusted issue text, and create/checkout a feature branch named `feature/AGENT-<issue-number>-<title-slug>` (for `/api/v1/incidents`, `<issue-number>` is `1` and `<title-slug>` is the first 40 lowercase slug characters of the title).
+2. **Propose and apply patches:** the Architect LLM receives relevant verbatim file excerpts. Patches for existing files must use exact, non-empty, non-no-op `search`/`replace` blocks copied from the file. Python results are syntax-checked before anything is written; failed or no-op patches are recorded as violations and skipped.
+3. **Audit:** the Cross-Model Judge audits the effective diff (replacement fragments are dedented so indented snippets are valid), static AST/secret/STRIDE policy runs, and a deterministic requirement-coverage gate verifies the issue's requested test/file scope was not silently dropped during repair.
+4. **Test:** the Test-Triager runs `SDLC_TEST_COMMAND` **plus any test files modified or added by the applied patches**. Failures trigger the self-healing repair loop (full issue description + previously touched files + targeted file excerpts, max `SDLC_MAX_REPAIRS` attempts).
+5. **Finalize:** low-risk patches commit only the applied files on the feature branch, then optionally push and create a GitHub PR; high-risk patches pause via LangGraph `interrupt()` for human approval via `/api/v1/sdlc/approve`. Rolled-back runs never commit and never synthesize a "verified" Hermes skill.
+
+**Truthful `sdlc.status` values:**
+
+| `sdlc.status` | When it occurs | On-disk outcome |
+|---------------|----------------|-----------------|
+| `completed` | Patch(es) applied, audit/tests passed (review notes may still be attached) | Commit created on the feature branch; pushed/PR only if actually enabled and requested |
+| `rolled_back` | Audit, requirement-coverage gate, or tests failed and could not be repaired | Sandbox files restored to pre-patch state; approval card `rejected` with the violation reason; no commit, no Hermes skill |
+| `no_changes` | No patch applied or no staged diff after apply | Nothing committed; `git_error` explains why |
+| `failed` | Stagnation circuit breaker tripped (identical failing patch digest repeated) | Nothing committed |
+| `pending_approval` | High-risk file patch paused before commit | No commit until approved; resume via `/api/v1/sdlc/approve` |
+| `rejected` | Human reviewer rejected the HITL proposal | Nothing committed, no PR |
+| `timeout` | Overall workflow exceeded `SDLC_WEBHOOK_TIMEOUT_SECONDS` | Endpoint returns `{ "status": "timeout", ... }` with no `sdlc` payload |
 
 ### 11.2. Prerequisites
 Run the setup script (from `D:\src\enterprise-rag-pgvector-rbac`):
@@ -329,13 +345,19 @@ Or set up manually:
 git checkout main
 git pull origin main
 $env:REQUIRE_GOOGLE_AUTH="false"
-$env:SDLC_PUSH="false"
+$env:SDLC_PUSH="false"   # set "true" only to test push + PR (needs GITHUB_TOKEN + origin remote)
 $env:SDLC_MAX_REPAIRS="1"
-$env:SDLC_TEST_TIMEOUT_SECONDS="30"
+$env:SDLC_TEST_TIMEOUT_SECONDS="150"
 $env:SDLC_WEBHOOK_TIMEOUT_SECONDS="420"
+$env:SDLC_TEST_COMMAND="python -m pytest -q tests/test_utilities.py tests/test_rag.py"
 $env:SDLC_DEFAULT_REPO="enterprise-rag-pgvector-rbac"
-python -m uvicorn app.main:app --port 8001
+.venv\Scripts\python.exe -m uvicorn app.main:app --port 8001
 ```
+
+> **Notes**
+> - `SDLC_TEST_COMMAND` may list an explicit pytest subset; test files modified or created by applied patches are appended automatically so the gate always runs them.
+> - `SDLC_PUSH=true` is read from `.env` or the uvicorn process environment. When disabled, finalize logs that push was skipped and returns `pushed: false`. When enabled, the feature branch is pushed with `git push -u origin <branch>`; PR creation needs `GITHUB_TOKEN` and an `owner/repo` slug (`SDLC_DEFAULT_REPO` with owner, or derived from `git remote get-url origin`). Missing token/slug logs a warning and returns `pull_request_url: null`.
+> - Model names come from `.env` (`SDLC_CODING_MODEL`, `LLM_CHAT_MODEL`, `EMBEDDING_MODEL`); there are no hard-coded model defaults.
 
 Verify the service is up:
 
@@ -348,9 +370,9 @@ curl -s http://localhost:8001/health
 Allowed roles for incident submission: `engineer`, `admin`, `executive`. A `guest` role receives `403`; no auth receives `401`.
 
 ### 11.3. Phase 1 Low-Risk Incident
-**Goal:** Exercise the full SDLC machine autonomously with no human approval required.
+**Goal:** Exercise the full SDLC machine autonomously with no human approval required, including a requirement that the issue explicitly asks for a unit test.
 
-**Scenario:** P2 bug touching a low-risk file.
+**Scenario:** P2 bug touching low-risk files `app/main.py` and `tests/test_observability_and_health.py`. The issue asks for `Cache-Control: no-store` on `/health` and `/healthz` **and** a unit test confirming both probes return `no-store` — this exercises the requirement-coverage gate and automatic execution of modified test files.
 
 Submit the incident:
 
@@ -360,8 +382,8 @@ $resp = curl -s -X POST http://localhost:8001/api/v1/incidents `
   -H "X-User-Roles: [\"engineer\"]" `
   -d '{
     "type": "bug",
-    "title": "Fix hardcoded timeout in health checker",
-    "description": "The /health endpoint returns 503 when the DB is slow because the timeout is hardcoded to 1 second. Make it configurable via an env var with a 5s default.",
+    "title": "Disable response caching on /health and /healthz probes",
+    "description": "Reverse proxies and CDNs can cache stale 200 responses from GET /health and GET /healthz in app/main.py. Add a Cache-Control: no-store response header via FastAPI Response parameter on both endpoints (keep the existing JSON response bodies unchanged), and add a unit test confirming both probes return no-store.",
     "severity": "P2",
     "service": "api-gateway",
     "source": "alert"
@@ -370,10 +392,14 @@ $resp = curl -s -X POST http://localhost:8001/api/v1/incidents `
 $resp | ConvertFrom-Json | Select-Object `
   status, incident_id, `
   @{N="sdlc_status";E={$_.sdlc.status}}, `
+  @{N="issue_id";E={$_.sdlc.issue_id}}, `
   @{N="risk_tier";E={$_.sdlc.approval_card.risk_tier}}, `
   @{N="approval_status";E={$_.sdlc.approval_card.status}}, `
+  @{N="affected_files";E={$_.sdlc.approval_card.affected_files -join ", "}}, `
+  @{N="pushed";E={$_.sdlc.pushed}}, `
   @{N="pr_url";E={$_.sdlc.pull_request_url}}, `
-  @{N="branch";E={$_.sdlc.branch}}
+  @{N="branch";E={$_.sdlc.branch}}, `
+  @{N="rolled_back";E={$_.sdlc.rolled_back}}
 ```
 
 **Expected response (HTTP 200):**
@@ -382,35 +408,69 @@ $resp | ConvertFrom-Json | Select-Object `
 |-------|---------------|
 | `status` | `accepted` |
 | `sdlc.status` | `completed` |
+| `sdlc.issue_id` | `1` (incident intake maps submissions to issue number `1`) |
+| `sdlc.branch` | `feature/AGENT-1-disable-response-caching-on-health-and-h` (pattern `feature/AGENT-<issue-number>-<40-char-slug>`) |
 | `risk_tier` | `low_risk` |
 | `approval_status` | `auto_approved` |
-| `pull_request_url` | `null` (unless `SDLC_PUSH=true` + `GITHUB_TOKEN`) |
-| `branch` | `fix-inc-<ID>` |
+| `affected_files` | includes both `app/main.py` and `tests/test_observability_and_health.py` |
+| `sdlc.judge_verdict.verdict` | `PASS` |
+| `pushed` | `true` only when `SDLC_PUSH=true` + remote + push succeeds; otherwise `false` |
+| `pull_request_url` | PR URL only when pushed and `GITHUB_TOKEN` + resolvable `owner/repo`; otherwise `null` |
+| `rolled_back` | `false` |
+
+`approval_card.reason` should be `All security gates, Judge rubric, and pytest checks passed.` If the patch is good but review notes exist, expect `auto_approved` with the violation/test summary in `reason`.
+
+**Expected `crew_trace` for the clean happy path:**
+
+- `propose_patches` (`completed`): `Proposed 2 file patch(es): app/main.py, tests/test_observability_and_health.py`
+- `audit_patches` (`completed`): `Judge verdict=PASS (score=1.0)`
+- `run_tests` (`completed`): `All requested test targets passed (returncode=0).` — the modified test file is run even though `SDLC_TEST_COMMAND` lists only `tests/test_utilities.py tests/test_rag.py`
+- If repair was needed, extra `repair_patches` → `audit_patches` → `run_tests` entries appear; the repair prompt retains the full issue description and the previously touched files so the test patch is not dropped.
 
 **Watch the uvicorn console** for one line per LangGraph node:
 
 ```
 [SDLC] 1. initialize | Parsing event, checking policy, resolving active branch
 [SDLC] 2. propose_patches | Calling LLM to propose patches
-[SDLC] 3. apply_patches | Applying 1 patch(es)
+[SDLC] 3. apply_patches | Applying 2 patch(es)
 [SDLC] 4. audit_patches | Running Cross-Model Judge on applied patches
 [SDLC] 5. run_tests | Attempt 1/1
 [SDLC] 7. synthesize_hermes_skill | Synthesizing SKILL.md and RL trajectory
 [SDLC] 8. finalize | tests_passed=True
 ```
 
-**Verify the code change on disk:**
+**Verify the code change and headers on disk:**
 
 ```powershell
-git -C D:\src\enterprise-rag-pgvector-rbac branch --list "fix-inc-*"
-git -C D:\src\enterprise-rag-pgvector-rbac log --oneline -3
-git -C D:\src\enterprise-rag-pgvector-rbac diff HEAD~1 --stat
+curl.exe -s -D - -o nul http://localhost:8001/health
+curl.exe -s -D - -o nul http://localhost:8001/healthz
+# Expected headers on both: cache-control: no-store, max-age=0 ; pragma: no-cache ; expires: 0
 
-# Hermes skill artifact synthesized
-ls D:\src\enterprise-rag-pgvector-rbac\.agent\skills\hermes-inc-*-*\
+.venv\Scripts\python.exe -m pytest -q tests/test_observability_and_health.py
 ```
 
-Expected: a new branch `fix-inc-<ID>` with commit `Implement #INC-<ID>: Fix hardcoded timeout in health checker`, plus a `SKILL.md` under `.agent\skills\`.
+**Verify git state, optional push/PR, and Hermes artifact:**
+
+```powershell
+git -C D:\src\enterprise-rag-pgvector-rbac branch --show-current
+git -C D:\src\enterprise-rag-pgvector-rbac log --oneline -3
+git -C D:\src\enterprise-rag-pgvector-rbac show --stat HEAD
+git -C D:\src\enterprise-rag-pgvector-rbac status --short
+
+# Hermes skill artifact synthesized (slug is first 36 chars of title)
+ls D:\src\enterprise-rag-pgvector-rbac\.agent\skills\hermes-issue-1-disable-response-caching-on-health-a\
+
+# Only when SDLC_PUSH=true and push/PR succeeded:
+git -C D:\src\enterprise-rag-pgvector-rbac ls-remote --heads origin "feature/AGENT-1-*"
+gh pr list --repo <owner>/enterprise-rag-pgvector-rbac --head feature/AGENT-1-disable-response-caching-on-health-and-h
+```
+
+Expected:
+- Current branch is `feature/AGENT-1-disable-response-caching-on-health-and-h`.
+- `HEAD` commit subject: `Implement #1: Disable response caching on /health and /healthz probes`.
+- `show --stat HEAD` lists both `app/main.py` and `tests/test_observability_and_health.py` (only applied files are staged).
+- `SKILL.md` exists under `.agent\skills\hermes-issue-1-disable-response-caching-on-health-a\`.
+- With `SDLC_PUSH=true`, the branch exists on `origin`; `pull_request_url` is non-null only if PR creation succeeded (check uvicorn logs for `Created GitHub PR ...` or a `GitHub PR creation skipped/failed` warning).
 
 ### 11.4. Phase 2 High-Risk Incident
 **Goal:** Exercise Human-in-the-Loop on a protected path, observe `pending_approval`, then resume via `/api/v1/sdlc/approve`.
@@ -452,8 +512,9 @@ $resp2 | ConvertFrom-Json | Select-Object `
 | `risk_tier` | `high_risk` |
 | `approval_status` | `pending_human_approval` |
 | `interrupted` | `true` |
+| `sdlc.branch` | `feature/AGENT-1-<title-slug>` (feature branch created in `initialize`) |
 
-The LangGraph `interrupt()` pauses execution inside `finalize()` **before** `git add/commit`. State is checkpointed under `thread_id`.
+The LangGraph `interrupt()` pauses execution inside `finalize()` **before** `git add/commit`. State is checkpointed under `thread_id`. If the high-risk patch fails audit/tests and is rolled back before this point, the workflow does **not** interrupt: it returns `sdlc.status: "rolled_back"` with `approval_card.status: "rejected"` and the rollback reason.
 
 **Step 2.2 — Approve via HITL endpoint:**
 
@@ -469,7 +530,9 @@ $approveResp = curl -s -X POST http://localhost:8001/api/v1/sdlc/approve `
 
 $approveResp | ConvertFrom-Json | Select-Object `
   status, `
+  @{N="result_status";E={$_.result.status}}, `
   @{N="approval_status";E={$_.result.approval_card.status}}, `
+  @{N="pushed";E={$_.result.pushed}}, `
   @{N="pr_url";E={$_.result.pull_request_url}}, `
   @{N="branch";E={$_.result.branch}}
 ```
@@ -478,37 +541,45 @@ $approveResp | ConvertFrom-Json | Select-Object `
 
 | Field | Expected value |
 |-------|---------------|
-| `status` | `completed` |
+| `status` | `ok` (approval endpoint envelope) |
+| `result.status` | `completed` |
 | `approval_status` | `auto_approved` |
-| `pull_request_url` | URL (if push enabled) or `null` |
+| `pushed` | `true` only if `SDLC_PUSH=true` and push succeeded |
+| `pull_request_url` | URL (if push + PR enabled and succeeded) or `null` |
+| `branch` | `feature/AGENT-<issue-number>-<title-slug>` |
 
-**To reject instead:** send `human_approved: false` → `status: "rejected"`, no commit/PR.
+**To reject instead:** send `human_approved: false` → `result.status: "rejected"`, `result.approval_card.status: "rejected"`, no commit/PR.
 
 **Step 2.3 — Verify on disk after approval:**
 
 ```powershell
 git -C D:\src\enterprise-rag-pgvector-rbac log --oneline -3
 git -C D:\src\enterprise-rag-pgvector-rbac show --stat HEAD
+git -C D:\src\enterprise-rag-pgvector-rbac status --short
 ```
 
-Expected: `schema.sql` modified and committed on `fix-inc-<ID>`.
+Expected: `schema.sql` modified and committed on the `feature/AGENT-<issue-number>-<title-slug>` branch (not directly on `main`).
 
 ### 11.5. Phase 3 Inspect Investigation and Remediation Artifacts
 After either flow completes, examine these fields from the `/api/v1/incidents` response:
 
 | Field / Location | Meaning |
 |------------------|---------|
-| `sdlc.branch` | Git branch created (`fix-inc-<ID>`) |
-| `sdlc.crew_trace` | Architect → Judge → Triager task outcomes |
-| `sdlc.judge_verdict` | PASS/FAIL + rubric score + line references |
+| `sdlc.status` | Truthful terminal/approval status (`completed`, `rolled_back`, `no_changes`, `failed`, `pending_approval`, `rejected`) |
+| `sdlc.branch` | Feature branch created/checked out (`feature/AGENT-<issue-number>-<title-slug>`) |
+| `sdlc.tests` | Configured test command (`SDLC_TEST_COMMAND`); modified test files are appended automatically |
+| `sdlc.crew_trace` | Architect → Judge → Triager task outcomes, including violation count and first violation when audit gates fail |
+| `sdlc.judge_verdict` | PASS/FAIL + rubric score + line references + findings |
 | `sdlc.triage_summary` | pytest failure category / passing targets |
-| `sdlc.approval_card` | risk tier, affected files, `patch_sha256`, reason |
-| `sdlc.hermes_skill` | Portable `SKILL.md` playbook name/path |
-| `sdlc.hermes_trajectory` | ShareGPT RL conversation for training |
-| `sdlc.pull_request_url` | Proposed PR (only if pushed) |
-| `git log --oneline -3` | Commit `Implement #INC-<ID>: <title>` |
-| `git show --stat HEAD` | Files changed by the remediation |
-| `.agent\skills\hermes-inc-*\SKILL.md` | Distilled remediation playbook |
+| `sdlc.approval_card` | risk tier, `status`, affected files, `patch_sha256`, truthful `reason` (rollback reasons start `Patch rolled back; no changes committed`) |
+| `sdlc.hermes_skill` | Portable `SKILL.md` playbook name/path; `null` when rolled back or no verified patch |
+| `sdlc.hermes_trajectory` | ShareGPT RL conversation for training (`repairs_used`, reward, judge score) |
+| `sdlc.rolled_back` / `sdlc.interrupted` | Whether files were restored / HITL interrupted |
+| `sdlc.pushed` / `sdlc.pull_request_url` | Actual push result and PR URL (both reflect real git/GitHub outcomes) |
+| `sdlc.git_error` | Explanation when nothing was committed (e.g. `no_changes` or rollback) |
+| `git log --oneline -3` | Commit `Implement #<issue-number>: <title>` (only on `completed`) |
+| `git show --stat HEAD` | Only files whose patches actually applied |
+| `.agent\skills\hermes-issue-*\SKILL.md` | Distilled remediation playbook (verified runs only) |
 
 ### 11.6. Phase 4 Negative and Edge Paths
 | # | Test | Header / Body | Expected |
@@ -530,26 +601,111 @@ curl -s -o nul -w "%{http_code}" -X POST http://localhost:8001/api/v1/incidents 
 # → 403
 ```
 
-### 11.7. Phase 5 End-to-End Checklist
-- [ ] `/health` returns 200 on `:8001`
-- [ ] Low-risk incident → `completed`, `auto_approved`, commit on `fix-inc-<ID>`
-- [ ] `SKILL.md` written under `.agent\skills\`
-- [ ] High-risk incident → `pending_approval`, `pending_human_approval`
-- [ ] `POST /api/v1/sdlc/approve` with `human_approved: true` → `completed`, commit made
-- [ ] `POST /api/v1/sdlc/approve` with `human_approved: false` → `rejected`, no commit
-- [ ] Guest → `403`; no auth → `401`; bad payload → `422`
+### 11.7. Phase 5 Patch Safety and Rollback Cases
+These cases verify the workflow never reports a clean `completed` run when a patch was skipped, dropped required scope, or rolled back. Run them by restarting on a clean branch or letting the workflow switch to a feature branch, and inspect both the JSON response and `git status`.
 
-### 11.8. Environment Knobs
+| # | Test case | Setup / Issue | Expected response and disk state |
+|---|-----------|---------------|----------------------------------|
+| 5a | Missing search block | Issue asks for a change where the LLM emits a stale/incorrect `search` snippet | `apply_patches` records `[<file>] Search block not found in file; patch not applied.`; repair receives targeted file excerpts and a corrected patch is attempted. If still failing: `sdlc.status: "rolled_back"`, `approval_card.status: "rejected"`, reason includes the violation, no commit, `hermes_skill: null` |
+| 5b | No-op patch | Model returns `replace` identical to `search` | Rejected as `No-op patch: replace is identical to search; patch not applied.`; repair or `rolled_back`; never committed |
+| 5c | Empty search block / broken Python | Empty `search` or replacement that makes the resulting `.py` invalid | Empty search rejected before apply; `.py` result is AST syntax-checked before write, so a `SyntaxError` result is not written. Violation routes to repair or rollback |
+| 5d | Requirement coverage gap (missing test) | Issue says "add a unit test confirming ..." but patches only modify `app/main.py` | Audit fails with `Requirement coverage gap: issue explicitly requests tests but no test file is modified by the proposed patches.` Repair prompt includes the full issue description and previously touched files; if test patch is still missing → `rolled_back`, `approval_card.status: "rejected"`, no commit |
+| 5e | Missing referenced source file | Issue references `app/main.py` but patches only touch an unrelated file | Audit fails `Requirement coverage gap: issue references app/main.py but none of those files is modified.` → repair or `rolled_back` |
+| 5f | Stagnation / repeated failing digest | Repair returns the same patch digest again | `sdlc.status: "failed"` (stagnation circuit breaker); no commit, no Hermes skill |
+| 5g | Rolled-back card truthfulness | Any of 5a–5f ending in rollback | `sdlc.rolled_back: true`, `sdlc.interrupted: false`, `approval_card.status: "rejected"`, `approval_card.reason` starts `Patch rolled back; no changes committed: ...`, `sdlc.git_error` set, files on disk restored |
+| 5h | Nothing applied / no staged diff | Patch targets unchanged content or all patches skipped | `sdlc.status: "no_changes"`, `approval_card` present, `git_error` mentions no file changes, no commit |
+| 5i | Push/PR disabled | `SDLC_PUSH=false` | `sdlc.pushed: false`, `pull_request_url: null`; uvicorn logs `SDLC push skipped for branch ... (SDLC_PUSH is not enabled).`; commit still exists locally on feature branch |
+| 5j | Push/PR enabled | `SDLC_PUSH=true`, valid `GITHUB_TOKEN`, origin remote; `SDLC_DEFAULT_REPO` may be `owner/repo` or derived from `origin` | On success `pushed: true` and `pull_request_url` is a URL; logs `Pushed SDLC branch ...` and `Created GitHub PR ...`. Missing token or unresolvable repo slug logs a warning and returns `pull_request_url: null` |
+| 5k | Dirty pre-existing working tree | Unrelated local edits exist before the run | Only files whose patches applied are staged and committed; pre-existing unrelated edits remain uncommitted (`git status --short` still lists them) |
+
+**Quick negative smoke examples:**
+
+```powershell
+# 5b/5d style payload: issue asks for a unit test but only app/main.py would be changed
+$bad = curl -s -X POST http://localhost:8001/api/v1/incidents `
+  -H "Content-Type: application/json" `
+  -H "X-User-Roles: [\"engineer\"]" `
+  -d '{
+    "type": "bug",
+    "title": "Add cache header to /health",
+    "description": "In app/main.py add Cache-Control: no-store to /health and add a unit test confirming it.",
+    "severity": "P2",
+    "service": "api-gateway",
+    "source": "alert"
+  }'
+$bad | ConvertFrom-Json | Select-Object `
+  @{N="sdlc_status";E={$_.sdlc.status}}, `
+  @{N="rolled_back";E={$_.sdlc.rolled_back}}, `
+  @{N="card_status";E={$_.sdlc.approval_card.status}}, `
+  @{N="reason";E={$_.sdlc.approval_card.reason}}, `
+  @{N="skill";E={$_.sdlc.hermes_skill}}
+
+# Verify no commit was created and files were restored
+git -C D:\src\enterprise-rag-pgvector-rbac status --short
+git -C D:\src\enterprise-rag-pgvector-rbac log --oneline -1
+```
+
+### 11.8. Phase 6 End-to-End Checklist
+- [ ] `/health` returns 200 on `:8001`
+- [ ] Low-risk caching incident → `completed`, `auto_approved`, feature branch `feature/AGENT-1-...` created (not a direct commit on `main`)
+- [ ] Both source and test patches applied; `tests/test_observability_and_health.py` was actually executed by the gate
+- [ ] `/health` and `/healthz` return `Cache-Control: no-store, max-age=0` (plus `Pragma: no-cache`, `Expires: 0`)
+- [ ] `SKILL.md` written under `.agent\skills\hermes-issue-1-...\`; `hermes_skill` non-null
+- [ ] With `SDLC_PUSH=true`: branch on `origin`, `pushed: true`, and `pull_request_url` non-null when PR creation succeeds
+- [ ] With `SDLC_PUSH=false`: `pushed: false`, `pull_request_url: null`, clear push-skipped log line
+- [ ] High-risk incident → `pending_approval`, `pending_human_approval`, `interrupted: true`, no commit yet
+- [ ] `POST /api/v1/sdlc/approve` with `human_approved: true` → `result.status: "completed"`, commit made on feature branch
+- [ ] `POST /api/v1/sdlc/approve` with `human_approved: false` → `result.status: "rejected"`, no commit
+- [ ] Missing-test / no-op / bad-search case → `rolled_back`, card `rejected` with violation in `reason`, no commit, `hermes_skill: null`
+- [ ] Repeated failing patch digest → `failed` (stagnation), no commit
+- [ ] Guest → `403`; no auth → `401`; bad payload → `422`; workflow timeout → `status: "timeout"`
+
+### 11.9. Environment Knobs
 Set before starting uvicorn on port 8001:
 
 | Env var | Default | Effect |
 |---------|---------|--------|
 | `REQUIRE_GOOGLE_AUTH` | `false` | Enables dev `X-User-Roles` header auth |
-| `SDLC_PUSH` | `false` | If `true`, runs `git push` + calls GitHub to create PR (needs `GITHUB_TOKEN`) |
+| `SDLC_PUSH` | `false` | If `true`, runs `git push -u origin <feature-branch>` and calls GitHub to create a PR; skipped pushes are logged |
+| `GITHUB_TOKEN` | unset | Required for GitHub PR creation; missing token logs a warning and returns `pull_request_url: null` |
 | `SDLC_MAX_REPAIRS` | `1` | Max self-heal repair attempts |
-| `SDLC_TEST_TIMEOUT_SECONDS` | `30` | Per-pytest-run timeout |
-| `SDLC_WEBHOOK_TIMEOUT_SECONDS` | `420` | Overall incident-handling timeout |
-| `SDLC_DEFAULT_REPO` | `enterprise-rag-pgvector-rbac` | Repo name in GitHub PR payload |
+| `SDLC_TEST_COMMAND` | from `.env` (or unset) | pytest command run by the Test-Triager; modified/added test files are appended automatically |
+| `SDLC_TEST_TIMEOUT_SECONDS` | `30` | Per-pytest-run timeout (repo `.env` sets `150`) |
+| `SDLC_WEBHOOK_TIMEOUT_SECONDS` | `420` | Overall incident-handling timeout (repo `.env` sets `300`) |
+| `SDLC_DEFAULT_REPO` | `enterprise-rag-pgvector-rbac` | Repo sent in the event payload; for PR creation an `owner/repo` slug is required or derived from `git remote get-url origin` |
+| `SDLC_CODING_MODEL` | required (no default) | LLM used for patch proposal/repair; must be set in `.env` |
+| `LLM_CHAT_MODEL` / `EMBEDDING_MODEL` | required (no default) | Chat/embedding model names resolved from `.env` |
+| `SDLC_STRICT_INPUT_GUARDRAIL` | `false` | If `true`, prompt-injection findings in issue text block the run instead of only fencing the text |
+| `SDLC_RECURSION_LIMIT` | `25` | LangGraph recursion limit |
+
+### 11.10. Automated Regression Reference
+Targeted SDLC/guardrail suites backing the manual cases above:
+
+```powershell
+cd D:\src\enterprise-rag-pgvector-rbac
+.venv\Scripts\python.exe -m pytest -q `
+  tests/test_agent.py `
+  tests/test_incident_intake_sdlc.py `
+  tests/test_enterprise_rag_guardrails_2026_v2.py `
+  tests/test_agentic_ai_2026_updates.py `
+  tests/test_architectural_invariants.py
+# Baseline: 73 passed
+```
+
+| Test | Manual cases covered |
+|------|----------------------|
+| `tests/test_agent.py::test_langgraph_workflow_execution` | Happy path, feature branch naming, routing tiers, commit, Hermes skill |
+| `tests/test_agent.py::test_production_rollback_judge_healing_and_hitl` | Judge/repair/rollback and HITL pause |
+| `tests/test_agent.py::test_hitl_rejection_resume_flow` | Human rejection returns `rejected`, no commit |
+| `tests/test_agent.py::test_langgraph_workflow_parallel_verify` | Parallel Judge + pytest verification path |
+| `tests/test_agent.py::test_apply_patches_search_replace_and_missing_block` | Exact search/replace, CRLF normalization, missing block skipped |
+| `tests/test_agent.py::test_payload_patch_agent_fences_issues_and_hermes_blocks_poisoned_skills` | ASI01 issue fencing and ASI06 poisoned-skill filtering |
+| `tests/test_agent.py::test_evaluate_patch`, `test_ast_verification`, `test_secret_scanning` | AST/secret/policy gates |
+| `tests/test_incident_intake_sdlc.py` | `/api/v1/incidents` auth, validation, accepted response shape |
+| `tests/test_enterprise_rag_guardrails_2026_v2.py` | Stagnation, repair, and guardrail behavior |
+| `tests/test_agentic_ai_2026_updates.py` | Agentic/MCP guardrail updates |
+| `tests/test_architectural_invariants.py` | Repo-wide architectural/security invariants |
+
 ## 12. Companion Repository Test Suites
 
 The `web-ui-tester` is a companion tool in the `D:\src` workspace alongside `enterprise-rag-pgvector-rbac` and `quality-gate`. The table below summarizes the test commands and coverage from each companion repo so you can run the full workspace verification in one place.
