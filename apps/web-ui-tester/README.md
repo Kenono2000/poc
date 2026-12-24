@@ -498,6 +498,48 @@ $resp_fresh | ConvertFrom-Json | Select-Object `
 | `branch` | `feature/AGENT-1-disable-response-caching-on-health-and-h` |
 | `rolled_back` | `false` |
 
+**Low-risk incident that fails the quality gate (violations present, still auto-approved):**
+
+Same caching payload as above, but the applied patch introduces a quality gate violation (e.g. a lint/ruff finding or a missing/incorrect search block that requires repair). Because the risk tier is `low_risk`, no HITL pause occurs — the workflow self-heals via `repair_patches`, and the commit/PR is created with the violations recorded in the approval card for human review.
+
+Submit the incident:
+
+```powershell
+$resp_qgfail = curl -s -X POST http://localhost:8001/api/v1/incidents `
+  -H "Content-Type: application/json" `
+  -H "X-User-Roles: [\"engineer\"]" `
+  -d '{
+    "type": "bug",
+    "title": "Disable response caching on /health and /healthz probes",
+    "description": "Reverse proxies and CDNs can cache stale 200 responses from GET /health and GET /healthz in app/main.py. Add a Cache-Control: no-store response header via FastAPI Response parameter on both endpoints (keep the existing JSON response bodies unchanged), and add a unit test confirming both probes return no-store.",
+    "severity": "P2",
+    "service": "api-gateway",
+    "source": "alert"
+  }'
+
+$resp_qgfail | ConvertFrom-Json | Select-Object `
+  status, incident_id, `
+  @{N="sdlc_status";E={$_.sdlc.status}}, `
+  @{N="risk_tier";E={$_.sdlc.approval_card.risk_tier}}, `
+  @{N="approval_status";E={$_.sdlc.approval_card.status}}, `
+  @{N="reason";E={$_.sdlc.approval_card.reason}}, `
+  @{N="branch";E={$_.sdlc.branch}}, `
+  @{N="rolled_back";E={$_.sdlc.rolled_back}}
+```
+
+| Field | Expected value |
+|-------|---------------|
+| `status` | `accepted` |
+| `sdlc.status` | `completed` |
+| `sdlc.issue_id` | `1` |
+| `risk_tier` | `low_risk` |
+| `approval_status` | `auto_approved` |
+| `approval_card.reason` | Starts with `Quality gate violations found; commit and PR created for review:` and lists the violation(s) |
+| `branch` | `feature/AGENT-1-disable-response-caching-on-health-and-h` |
+| `rolled_back` | `false` |
+
+The PR description will include a `### Quality Gate Violations (where → what)` section with file/line-level detail for each violation, plus `### Affected Files` listing both `app/main.py` and `tests/test_observability_and_health.py`.
+
 **Expected response (HTTP 200):**
 
 | Field | Expected value |
