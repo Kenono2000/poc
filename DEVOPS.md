@@ -25,6 +25,7 @@ Local AI services, container deployment, PostgreSQL upgrades, Windows diagnostic
   - [6.1 Category List](#61-category-list)
   - [6.2 Scrape and Combine per Category](#62-scrape-and-combine-per-category)
   - [6.3 Ingest Combined JSON](#63-ingest-combined-json)
+  - [6.4 PowerShell Profile Script](#64-powershell-profile-script)
 ## 1. Service Ports and Endpoints
 | Service | Host Port | Key Endpoints / Notes |
 | --- | --- | --- |
@@ -227,4 +228,70 @@ foreach ($cat in $categories) {
 Get-ChildItem "C:\Users\Ken Wong\Downloads\output\*.json" | ForEach-Object {
   python D:\src\enterprise-rag-pgvector-rbac\scripts\ingest.py $_.FullName --roles disciple
 }
+```
+### 6.4 PowerShell Profile Script
+Auto-activates `.venv` for selected folders and shows `(.venv) <full path>` in the prompt.
+Installed at: `C:\Users\<user>\Documents\PowerShell\Microsoft.PowerShell_profile.ps1` (PowerShell 7)
+and/or   `C:\Users\<user>\Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1` (Windows PowerShell 5.1)
+
+```powershell
+# --- Auto-activate .venv for selected folders ---
+$targetFolders = @('poc', 'enterprise-rag-pgvector-rbac', 'quality-gate')
+
+# Remove previous handler if profile is reloaded
+if ($global:__VenvLocationHandler) {
+    $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction =
+        [Delegate]::Remove($ExecutionContext.SessionState.InvokeCommand.LocationChangedAction,
+                            $global:__VenvLocationHandler)
+}
+
+$global:__VenvLocationHandler = [EventHandler[System.Management.Automation.LocationChangedEventArgs]] {
+    $leaf    = Split-Path -Leaf $PWD.Path
+    $wanted  = $targetFolders -contains $leaf
+    $activate = Join-Path $PWD.Path '.venv\Scripts\Activate.ps1'
+    $hasVenv = Test-Path -LiteralPath $activate
+
+    if ($wanted -and $hasVenv) {
+        $venvRoot = (Resolve-Path (Join-Path $PWD.Path '.venv')).Path
+        if ($env:VIRTUAL_ENV -ne $venvRoot) {
+            if (Get-Command deactivate -ErrorAction Ignore) { deactivate }
+            Write-Host "Activating $venvRoot"
+            & $activate
+            # venv Activate.ps1 files wrap/override prompt; reassert ours
+            if (Get-Command Set-VenvPrompt -ErrorAction Ignore) { Set-VenvPrompt }
+        }
+    }
+    elseif ($env:VIRTUAL_ENV) {
+        if (Get-Command deactivate -ErrorAction Ignore) {
+            Write-Host "Deactivating $env:VIRTUAL_ENV"
+            deactivate
+        }
+    }
+}
+
+$ExecutionContext.SessionState.InvokeCommand.LocationChangedAction = [Delegate]::Combine(
+    $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction,
+    $global:__VenvLocationHandler
+)
+
+# --- Prompt helper: "(.venv) <FULL PATH>" (replaces the default prompt!) ---
+# NOTE: defining a `prompt` function REPLACES PowerShell's built-in prompt,
+#       so it must render the full path itself. It is re-applied after every
+#       auto-activation because each venv's Activate.ps1 wraps/overrides the
+#       prompt on its own (uv writes "(poc)", stdlib writes its own label).
+function global:Set-VenvPrompt {
+    function global:prompt {
+        # (.venv) marker whenever a virtualenv is active
+        $venvLabel = if ($env:VIRTUAL_ENV) { "`e[36m(.venv)`e[0m " } else { '' }
+
+        # Full current path, coloured like the default PowerShell prompt
+        $cwd = $ExecutionContext.SessionState.Path.CurrentLocation.ProviderPath
+
+        # Result example:   (.venv) D:\src\poc>
+        "$venvLabel`e[36m$cwd`e[0m$('>' * ($nestedPromptLevel + 1)) "
+    }
+}
+
+# Apply immediately at startup
+Set-VenvPrompt
 ```
