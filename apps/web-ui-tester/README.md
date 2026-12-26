@@ -1,4 +1,4 @@
-# 🛡️ Web UI Tester
+﻿# 🛡️ Web UI Tester
 Dual-mode Python Web UI automated testing tool powered by Playwright, pytest, Pydantic v2, and declarative YAML specs.
 ## Table of Contents
 - [1. Architecture](#1-architecture)
@@ -203,7 +203,7 @@ TEST_PASSWORD=change-me
 ```
 ## 6. Quick Start and Live Testing
 ### 6.1. One-Time Setup
-One-time setup (run once in `d:\src\poc\apps\web-ui-tester`):
+One-time setup (commands below use Windows PowerShell; on Linux/macOS replace `$env:KEY="val"` with `export KEY="val"` and `\` with `/`):
 ```powershell
 cd d:\src\poc\apps\web-ui-tester
 uv sync --extra dev
@@ -288,6 +288,11 @@ Each YAML spec executes as a `YAMLSpecItem` inside pytest: **PASS (`.`)** when a
 | Failure screenshot | On failure (auto) | `artifacts/<test-name>/failure.png` | Full-page screenshot at failure time. |
 | Playwright trace | On failure (auto) | `artifacts/<test-name>/trace.zip` | Interactive DOM, console, and network timeline. |
 | Console errors | On failure (if any) | `artifacts/<test-name>/console_errors.txt` | Browser console errors and uncaught `pageerror` messages. |
+CI invocation (headless, JUnit + HTML artifacts):
+```bash
+UITEST_HEADLESS=true UITEST_SLOW_MO_MS=0 UITEST_PAUSE_SECONDS=0 \
+  uv run uitest run tests/specs -m smoke --html artifacts/report.html --junitxml artifacts/junit.xml
+```
 ## 10. Reliability Lessons and Verification
 ### 10.1. Reliability Lessons
 | Issue Encountered | Root Cause | Solution Applied |
@@ -309,7 +314,6 @@ uv run uitest validate tests/specs
 ```
 Current baseline: Ruff **All checks passed**, offline unit tests **11 passed**, and all 4 YAML specs validate cleanly.
 ## 11. Enterprise RAG Incident Intake SDLC Manual Test Case
-
 ### 11.1. Overview
 End-to-end manual test for `POST /api/v1/incidents` on the Enterprise Zero-Trust RAG API (`http://localhost:8001`). Every submission (bug / feature / incident) triggers the LangGraph SDLC patch pipeline:
 
@@ -845,7 +849,6 @@ cd D:\src\enterprise-rag-pgvector-rbac
 | `tests/test_architectural_invariants.py` | Repo-wide architectural/security invariants |
 
 ## 12. Companion Repository Test Suites
-
 The `web-ui-tester` is a companion tool in the `D:\src` workspace alongside `enterprise-rag-pgvector-rbac` and `quality-gate`. The table below summarizes the test commands and coverage from each companion repo so you can run the full workspace verification in one place.
 
 | Repository | Test command | Coverage / Result | Relevant to web-ui-tester |
@@ -856,7 +859,6 @@ The `web-ui-tester` is a companion tool in the `D:\src` workspace alongside `ent
 | `quality-gate` | `quality-gate --prove` | Writes a passing `QualityProofAttestation` | Exit codes: `0` pass · `1` blocking findings · `2` config/policy error |
 
 ### 12.1. Full Workspace Verification
-
 From `D:\src`:
 
 ```powershell
@@ -877,7 +879,6 @@ uv run uitest validate tests/specs
 ```
 
 ### 12.2. Cross-Repo Test Relationships
-
 - `web-ui-tester` specs (`tests/specs/`) target the Enterprise RAG Streamlit UI on `:8501` (see Section 6.2, Option B) — so the RAG repo must be running and its own test suite green before live UI specs are executed.
 - The `/api/v1/incidents` SDLC flow (Section 11) exercises `agent/workflow.py` in the RAG repo; `quality-gate` supplies the AST policy, secret scanning, and HITL approval contracts that guard that workflow.
 - All three repos use the same ruff strict selector set (`E,W,F,I,B,S`) for lint consistency.
