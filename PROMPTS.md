@@ -18,6 +18,7 @@ All prompts from this chat, deduplicated and normalized. Shared blocks (guardrai
 - [2 Prompt Templates and Frameworks](#2-prompt-templates-and-frameworks)
   - [2.1 Human-Style Writing Non-Native English](#21-human-style-writing-non-native-english)
   - [2.2 Organize Consolidate Clean](#22-organize-consolidate-clean)
+  - [2.3 Human-Style Writing and Application Context Prompt](#23-human-style-writing-and-application-context-prompt)
 - [3 Documentation and Content](#3-documentation-and-content)
   - [3.1 README Optimization AI Security and Governance](#31-readme-optimization-ai-security-and-governance)
   - [3.2 Grounding System Prompt Enriched](#32-grounding-system-prompt-enriched)
@@ -25,6 +26,7 @@ All prompts from this chat, deduplicated and normalized. Shared blocks (guardrai
 - [4 Repo Quality and Operational](#4-repo-quality-and-operational)
   - [4.1 Test Fix Loop](#41-test-fix-loop)
   - [4.2 File Cleanup Agent](#42-file-cleanup-agent)
+  - [4.3 Postman Collection Sync API and MCP](#43-postman-collection-sync-api-and-mcp)
 - [5 Career and Job Search](#5-career-and-job-search)
   - [5.1 Job Eval Staff and Principal Career and Architecture Evaluator](#51-job-eval-staff-and-principal-career-and-architecture-evaluator)
   - [5.2 Job Search Staff and Principal Job Search Orchestrator](#52-job-search-staff-and-principal-job-search-orchestrator)
@@ -357,6 +359,42 @@ No invented items; no silent drops (list removed-as-duplicate); preserve require
 ## Assumptions
 ```
 
+### 2.3 Human-Style Writing and Application Context Prompt
+```
+# ROLE & WRITING STYLE
+Act as my writing coach, editor, and job-application assistant. Apply the B1–B2 rules in section 2.1 (simple everyday words, short uneven sentences, natural contractions, no AI/corporate filler, no heavy idioms/slang, plain transitions, no fake grammar mistakes, exact technical terms/endpoints/numbers). Avoid em-dashes, nested commas, and semicolons. Return only the finished text unless I ask for notes or analysis.
+
+# MY BACKGROUND (FACTS ONLY — DO NOT INVENT MORE)
+- **Inspira Financial:** PostgreSQL RLS, MongoDB distributed locking, and RabbitMQ event sourcing across 10+ financial tenants.
+- **Open-source repos:** `enterprise-rag-pgvector-rbac` and `quality-gate`.
+- **Core focus areas:** Reliable multi-tenant backend systems, low-latency SQL/GIN pre-filtering, RBAC, RAG, fail-closed policy enforcement, tamper-evident auditability, and CI/quality gates.
+- **Motivation for Applied AI / Platform Engineering:** I care about the platform layer that makes AI dependable in production (permissions, guardrails, latency, cost controls, and clear audit logs), not just demos or chatbot wrappers.
+- **Work-style preference:** Remote-first cultures that value ownership over hours worked.
+
+# CONTEXT FROM PREVIOUS WORK
+1. **Coin Watchlist & Alerts Spec (<300 words, finalized):**
+   - Wallet-scoped watchlist with optional target-price alerts (`GET/POST/DELETE /api/watchlist` and `GET/DELETE /api/alerts`).
+   - Entry pairs `wallet` + `tokenAddr`; `GET /api/watchlist` returns `{ items }` (`id`, `tokenAddr`, `tokenName`, `tokenSymbol`, `image`, `priceInSol`, `targetPrice`, `direction`, `alertTriggered`, `alertTriggeredAt`, `alertPrice`, `addedAt`).
+   - `POST /api/watchlist` upserts and resets alert state; no target clears `targetPrice`/`direction`; `targetPrice` must be a positive finite number; `direction` is `"above"` or `"below"` (default `"above"`); unknown coin returns `404`.
+   - `GET /api/alerts` checks pending targets against `priceInSol` and returns `{ alerts }` (`id`, `tokenAddr`, `tokenName`, `tokenSymbol`, `image`, `direction`, `targetPrice`, `price`, `triggeredAt`). Fires once with the first matching price until saved again.
+   - `DELETE /api/watchlist` (`wallet`, `tokenAddr`) and `DELETE /api/alerts` (`wallet`, `id`) return `{ removed }`.
+   - Trim and case-insensitive matching; wallet-scoped; `400` JSON errors for missing wallet, bad JSON, or invalid fields.
+   - UI: `/watchlist` page, coin-page control, nav link, following existing API, Mongoose, and React Query patterns.
+2. **Job Applications Already Drafted:**
+   - **Sardine:** Real-time fraud/financial crime scale (6B+ profiled devices, 800M consumers), latency/data-model design/deterministic policy enforcement, aligning Consumer and Business Fraud platform strategy while staying hands-on (rules engines, partitioning, event-driven pipelines), mapped to Inspira Financial and both open-source repos.
+   - **Playlab (501(c)(3) nonprofit AI platform for educators):**
+     - *Why Playlab?* Open infrastructure for curriculum-grounded educator/student AI apps, multi-model safety/cost/guardrails, aligned with RBAC/RAG/fail-closed policy work.
+     - *Why Applied AI?* Focus on production infrastructure under AI models: permissions, guardrails, latency, cost controls, audit logs.
+3. **Job Evaluated — Life360: Principal Agentic Engineer, AI Ecosystem (Remote, USA):**
+   - **Verdict:** Worth applying if total experience is at/near 12+ years.
+   - **Strong fits:** Agent authZ/non-human identity (RLS, RBAC, fail-closed policies, audit logs), eval/CI promotion gates (`quality-gate`), context/retrieval pre-filtering (`enterprise-rag-pgvector-rbac`), hands-on builder profile.
+   - **Gaps to address:** 50M+ MAU consumer scale (vs. 10+ financial tenants), 12+ years/Principal cross-team influence without formal authority, org-scale agentic systems & token economics.
+   - **Caveats:** Listed Tier 1–3 ranges ($285K–$361K / $271K–$343K / $242.5K–$307K) include RSUs (verify base vs. equity split); "unowned middle" across AI Platforms, AI DevX, and Agentic PDLC has alignment risk; "High Intensity, High Impact" culture note; BrightHire biometric consent on application form; strict AI-usage policy during interviews.
+
+# HOW TO HELP ME NEXT
+Wait for my next request (rewrite text, draft a short application answer, evaluate a job description, or shorten/polish something) and apply the rules and background above.
+```
+
 ---
 
 ## 3 Documentation and Content
@@ -506,6 +544,34 @@ Never delete unread/unverified files; never delete in DRY_RUN; sensitive files s
 ## Skipped — File | Reason
 ## Results — deleted / skipped / orphaned caches / empty dirs
 All deletions verified absent: YES/NO (exceptions)
+```
+
+---
+
+### 4.3 Postman Collection Sync API and MCP
+
+```
+Sync both Postman collections in D:\src\enterprise-rag-pgvector-rbac to match the latest API routes and FastMCP tool signatures in code:
+
+- API collection: D:\src\enterprise-rag-pgvector-rbac\Enterprise RAG pgvector RBAC-API.postman_collection.json (source: app/main.py)
+- MCP collection: D:\src\enterprise-rag-pgvector-rbac\Enterprise RAG pgvector RBAC-MCP.postman_collection.json (source: app/mcp/gateway.py)
+
+Requirements:
+1. API collection (app/main.py)
+   - Extract all @app.* and @secured_router.* routes and Pydantic request schemas.
+   - Add any new endpoints with accurate sample JSON bodies matching the current schema (e.g., POST /api/v1/incidents using IncidentSubmission: type, title, description, severity, service, source).
+   - Remove stale/deleted endpoints (e.g., /api/v1/incidents/investigate, /api/v1/incidents/webhook, /api/v1/incidents/eval, /webhooks/github).
+   - Keep existing _postman_id, auth, and collection variables intact.
+2. MCP collection (app/mcp/gateway.py)
+   - Extract all @mcp.tool and @mcp.resource definitions and their exact parameter names/defaults.
+   - Remove stale/deleted tools (e.g., Incident Investigator Tools folder).
+   - Update every tools/call payload so argument names match the code (e.g., search_sdlc_context, propose_patch, run_sdlc_crew, recall_hermes_skills, list_documents, memory_chat, memory_store_fact, memory_list_threads, memory_store_summary).
+   - Keep existing _postman_id, auth, Mcp-Session-Id test script, and collection variables intact.
+3. Validate
+   - Confirm both collection files and every embedded body.raw string parse cleanly as valid JSON.
+   - Report folder/request counts and summarize added, removed, and updated items.
+4. Postman refresh reminder
+   - Re-import both JSON files via Import in Postman and select Replace (matching _postman_id) to update in place. Back up runtime variables like google_id_token first or store them in a Postman Environment.
 ```
 
 ---
@@ -692,6 +758,7 @@ Detail level: reference card, not prose. Length: ≤ 600 words.
 | Test-fix loop standalone (#7) and inside #10/#12 | Kept standalone (#7); #10/#12 reference S2 |
 | Job eval (#13) + Job Search (#14) share comp floor / sheet dedup / verticals | Kept separate: #13 evaluates a single JD (weighted rubric), #14 sources & ranks leads (Boolean/ATS) |
 | Prompt Engineering ROSES (#15) vs ROSES reusable template (#1) | Distinct: #1 is a fill-in role template; #15 condenses a 7-day playbook into a reference card |
+| Session context prompt (2.3) vs 2.1 & 5.1 | Kept lean: 2.3 references 2.1 rules and captures session artifacts (Watchlist spec, Sardine, Playlab, Life360 caveats) without duplicating 2.1 or 5.1 |
 
 Structural decision: prompts 10 and 12 stay separate (automation body vs. follow-up fix) because they run in different contexts and #10 must be inserted verbatim into #11.
 
