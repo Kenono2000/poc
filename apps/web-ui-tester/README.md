@@ -4,19 +4,19 @@ Dual-mode Python Web UI automated testing tool powered by Playwright, pytest, Py
 - [1. Architecture](#1-architecture)
   - [1.1. Execution Flow](#11-execution-flow)
   - [1.2. Technology Stack](#12-technology-stack)
-- [2. Modules and Layout](#2-modules-and-layout)
-- [3. Test Case Specification](#3-test-case-specification)
-  - [3.1. Authoring Modes](#31-authoring-modes)
-  - [3.2. Locator Priority](#32-locator-priority)
-  - [3.3. Example YAML Spec](#33-example-yaml-spec)
-- [4. Authentication Strategy](#4-authentication-strategy)
-  - [4.1. Auth Flow](#41-auth-flow)
-  - [4.2. Auth Methods](#42-auth-methods)
-- [5. Configuration and Settings](#5-configuration-and-settings)
-- [6. Quick Start and Live Testing](#6-quick-start-and-live-testing)
-  - [6.1. One-Time Setup](#61-one-time-setup)
-  - [6.2. Live Test Scenarios](#62-live-test-scenarios)
-  - [6.3. Sample Console Report](#63-sample-console-report)
+- [2. Quick Start and Live Testing](#2-quick-start-and-live-testing)
+  - [2.1. One-Time Setup](#21-one-time-setup)
+  - [2.2. Live Test Scenarios](#22-live-test-scenarios)
+  - [2.3. Sample Console Report](#23-sample-console-report)
+- [3. Modules and Layout](#3-modules-and-layout)
+- [4. Test Case Specification](#4-test-case-specification)
+  - [4.1. Authoring Modes](#41-authoring-modes)
+  - [4.2. Locator Priority](#42-locator-priority)
+  - [4.3. Example YAML Spec](#43-example-yaml-spec)
+- [5. Authentication Strategy](#5-authentication-strategy)
+  - [5.1. Auth Flow](#51-auth-flow)
+  - [5.2. Auth Methods](#52-auth-methods)
+- [6. Configuration and Settings](#6-configuration-and-settings)
 - [7. CLI Commands and Built-in Specs](#7-cli-commands-and-built-in-specs)
   - [7.1. CLI Commands](#71-cli-commands)
   - [7.2. Built-in Specs](#72-built-in-specs)
@@ -89,7 +89,40 @@ flowchart TB
 | CLI Wrapper | `typer` + `rich` | Friendly commands (`validate`, `list`, `run`, `clear-auth`) delegating execution to pytest. |
 | Reporting | `pytest-html` + `RunSummary` + Playwright Trace Viewer | Human-readable reports, machine-readable `summary.json`, and interactive DOM/network replay on failure. |
 | Tooling | `uv` + `ruff` | Reproducible environments and strict `E,W,F,I,B,S` lint checks. |
-## 2. Modules and Layout
+## 2. Quick Start and Live Testing
+### 2.1. One-Time Setup
+One-time setup (commands below use Windows PowerShell; on Linux/macOS replace `$env:KEY="val"` with `export KEY="val"` and `\` with `/`):
+```powershell
+cd d:\src\poc\apps\web-ui-tester
+uv sync --extra dev
+uv run playwright install chromium
+Copy-Item .env.example .env
+```
+### 2.2. Live Test Scenarios
+| Option | Step | Terminal | Command |
+| :--- | :--- | :--- | :--- |
+| **A: Local demo app** | 1. Start demo website on `:3000` | Terminal 1 | `cd d:\src\poc\apps\web-ui-tester; uv run python tests\demo_app.py` |
+| **A: Local demo app** | 2. Run login smoke test (`example_login.yaml`) | Terminal 2 | `cd d:\src\poc\apps\web-ui-tester; $env:UITEST_HEADLESS="false"; $env:UITEST_SLOW_MO_MS="400"; $env:UITEST_PAUSE_SECONDS="5"; uv run uitest run tests/specs/example_login.yaml` |
+| **B: Enterprise RAG UI** | 1. Start Streamlit Dev Simulator on `:8501` | Terminal 1 | `cd d:\src\enterprise-rag-pgvector-rbac; $env:REQUIRE_GOOGLE_AUTH="false"; uv run streamlit run streamlit_app.py --server.port 8501 --server.headless true` |
+| **B: Enterprise RAG UI** | 2. Run login + chat E2E test (`enterprise_rag_chat_submit.yaml`) | Terminal 2 | `cd d:\src\poc\apps\web-ui-tester; $env:RAG_UI_URL="http://localhost:8501"; $env:UITEST_HEADLESS="false"; $env:UITEST_SLOW_MO_MS="400"; $env:UITEST_PAUSE_SECONDS="10"; uv run uitest run tests/specs/enterprise_rag_chat_submit.yaml` |
+| **C: Unattended E2E** | Start Streamlit, wait for `/_stcore/health`, run `rag and dev-auth` headless, stop server | Single terminal | `cd d:\src\poc\apps\web-ui-tester; .\tests\run_rag_e2e.ps1` |
+### 2.3. Sample Console Report
+Sample console test result report (rendered automatically by `render_console_report()` after every run):
+```text
+╭────────────────────────────── Web UI Tester Summary ──────────────────────────────╮
+│ FAILED  |  Passed: 1  Failed: 1  Skipped: 0  Total: 2  (50.0%)  |  Duration: 4.5s │
+╰───────────────────────────────────────────────────────────────────────────────────╯
+┏━━━━━━━━┳━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Status ┃ ID              ┃ Test Case   ┃  Time ┃ Details / Artifacts              ┃
+┡━━━━━━━━╇━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ PASS   │ TC-RAG-DEV-001  │ Dev login   │ 1.50s │ -                                │
+│ FAIL   │ TC-RAG-CHAT-001 │ Chat submit │ 3.00s │ AssertionError: stException ...  │
+│        │                 │             │       │ artifacts\...\trace.zip          │
+└────────┴─────────────────┴─────────────┴───────┴──────────────────────────────────┘
+Summary JSON: artifacts\summary.json
+Inspect trace: uv run playwright show-trace artifacts\...\trace.zip
+```
+## 3. Modules and Layout
 | Path | Responsibility |
 | :--- | :--- |
 | `pyproject.toml` | Package metadata, dependencies, `uitest` CLI script, pytest markers, and ruff rules. |
@@ -111,15 +144,15 @@ flowchart TB
 | `tests/run_rag_e2e.ps1` | Unattended runner: starts Streamlit Dev Simulator, waits for `/_stcore/health`, runs `rag and dev-auth` specs headless, and stops Streamlit. |
 | `tests/specs/` | Declarative YAML UI test specifications. |
 | `tests/test_schema_and_dsl.py` | Offline unit tests for schema validation, interpolation, locators, runner dispatch, auth TTL, and summary plugin hooks. |
-## 3. Test Case Specification
+## 4. Test Case Specification
 Every UI test case is structured into four canonical parts: **Metadata** (`id`, `name`, `tags`, `timeout_ms`), **Preconditions** (`base_url`, `auth` role, `params`), **Steps** (ordered actions), and **Assertions** (expected outcomes).
-### 3.1. Authoring Modes
+### 4.1. Authoring Modes
 | Authoring Mode | Best For | Key Tradeoff |
 | :--- | :--- | :--- |
 | Declarative YAML (`tests/specs/*.yaml`) | Smoke tests, mixed dev/QA teams, AI-generated specs | Strict Pydantic schema validation before execution; easy to diff in Git. |
 | Python Page Object Model (`pages/` + `tests/test_*.py`) | Complex flows, loops, API setup/teardown | Full IDE autocomplete and debugging; no DSL parser overhead. |
 | BDD / Gherkin (`pytest-bdd`) | Business/product stakeholder collaboration | Optional plain-English layer over the same Playwright runner. |
-### 3.2. Locator Priority
+### 4.2. Locator Priority
 | Priority | `by` Strategy | YAML Example | Stability |
 | :--- | :--- | :--- | :--- |
 | 1 | `role` | `{ by: role, value: button, name: "Sign in", exact: true }` | Highest (matches accessibility tree) |
@@ -128,7 +161,7 @@ Every UI test case is structured into four canonical parts: **Metadata** (`id`, 
 | 4 | `testid` | `{ by: testid, value: "stChatInputTextArea" }` | High (explicit UI contract) |
 | 5 | `text` | `{ by: text, value: "Response Streaming", nth: -1 }` | Medium (use `nth: -1` for latest repeated element) |
 | 6 | `css` / `xpath` | `{ by: css, value: "#submit" }` | Lowest (last resort only) |
-### 3.3. Example YAML Spec
+### 4.3. Example YAML Spec
 ```yaml
 id: TC-AUTH-001
 name: Successful user login
@@ -149,8 +182,8 @@ assertions:
   - { type: text_visible, locator: { by: testid, value: welcome-banner }, value: "Welcome, ${params.expected_name}" }
 ```
 Placeholder rules: `${ENV_VAR}` resolves from OS env vars, `.env`, or `UITEST_BASE_URL` default; `${params.key}` resolves from each entry in `params` (works in `step.value`, `assertion.value`, `locator.value`, and `locator.name`).
-## 4. Authentication Strategy
-### 4.1. Auth Flow
+## 5. Authentication Strategy
+### 5.1. Auth Flow
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 15, 'rankSpacing': 25, 'padding': 8}}}%%
 flowchart TB
@@ -170,7 +203,7 @@ flowchart TB
     classDef box fill:#0f1623,stroke:#06b6d4,color:#e2e8f0
     class Env,Auth,State,T1,T2,T3,C1,C2,C3 box
 ```
-### 4.2. Auth Methods
+### 5.2. Auth Methods
 | Auth Method | Recommended Pattern |
 | :--- | :--- |
 | Form / Session Cookie | Authenticate once per role via API (`POST /api/login`) or one UI login, save `context.storage_state(path=...)`, and reuse across fresh `BrowserContext`s. |
@@ -180,7 +213,7 @@ flowchart TB
 | MFA / 2FA | Use non-MFA test-env service accounts or generate TOTP codes with `pyotp`. |
 
 Security rules: never commit `artifacts/auth/` or `storage_state*.json`; keep dedicated `auth: anonymous` login tests; refresh expired state via `UITEST_AUTH_TTL_SECONDS`; assign separate test accounts per parallel worker if tests mutate profile or log out.
-## 5. Configuration and Settings
+## 6. Configuration and Settings
 Precedence order: **OS environment variables** > **`.env`** > defaults in `src/uitest/config.py`.
 ```dotenv
 # Core target and browser
@@ -200,39 +233,6 @@ UITEST_AUTH_DIR=artifacts/auth
 # Demo app credentials (never commit real secrets)
 TEST_USER=alice@example.com
 TEST_PASSWORD=change-me
-```
-## 6. Quick Start and Live Testing
-### 6.1. One-Time Setup
-One-time setup (commands below use Windows PowerShell; on Linux/macOS replace `$env:KEY="val"` with `export KEY="val"` and `\` with `/`):
-```powershell
-cd d:\src\poc\apps\web-ui-tester
-uv sync --extra dev
-uv run playwright install chromium
-Copy-Item .env.example .env
-```
-### 6.2. Live Test Scenarios
-| Option | Step | Terminal | Command |
-| :--- | :--- | :--- | :--- |
-| **A: Local demo app** | 1. Start demo website on `:3000` | Terminal 1 | `cd d:\src\poc\apps\web-ui-tester; uv run python tests\demo_app.py` |
-| **A: Local demo app** | 2. Run login smoke test (`example_login.yaml`) | Terminal 2 | `cd d:\src\poc\apps\web-ui-tester; $env:UITEST_HEADLESS="false"; $env:UITEST_SLOW_MO_MS="400"; $env:UITEST_PAUSE_SECONDS="5"; uv run uitest run tests/specs/example_login.yaml` |
-| **B: Enterprise RAG UI** | 1. Start Streamlit Dev Simulator on `:8501` | Terminal 1 | `cd d:\src\enterprise-rag-pgvector-rbac; $env:REQUIRE_GOOGLE_AUTH="false"; uv run streamlit run streamlit_app.py --server.port 8501 --server.headless true` |
-| **B: Enterprise RAG UI** | 2. Run login + chat E2E test (`enterprise_rag_chat_submit.yaml`) | Terminal 2 | `cd d:\src\poc\apps\web-ui-tester; $env:RAG_UI_URL="http://localhost:8501"; $env:UITEST_HEADLESS="false"; $env:UITEST_SLOW_MO_MS="400"; $env:UITEST_PAUSE_SECONDS="10"; uv run uitest run tests/specs/enterprise_rag_chat_submit.yaml` |
-| **C: Unattended E2E** | Start Streamlit, wait for `/_stcore/health`, run `rag and dev-auth` headless, stop server | Single terminal | `cd d:\src\poc\apps\web-ui-tester; .\tests\run_rag_e2e.ps1` |
-### 6.3. Sample Console Report
-Sample console test result report (rendered automatically by `render_console_report()` after every run):
-```text
-╭────────────────────────────── Web UI Tester Summary ──────────────────────────────╮
-│ FAILED  |  Passed: 1  Failed: 1  Skipped: 0  Total: 2  (50.0%)  |  Duration: 4.5s │
-╰───────────────────────────────────────────────────────────────────────────────────╯
-┏━━━━━━━━┳━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-┃ Status ┃ ID              ┃ Test Case   ┃  Time ┃ Details / Artifacts              ┃
-┡━━━━━━━━╇━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
-│ PASS   │ TC-RAG-DEV-001  │ Dev login   │ 1.50s │ -                                │
-│ FAIL   │ TC-RAG-CHAT-001 │ Chat submit │ 3.00s │ AssertionError: stException ...  │
-│        │                 │             │       │ artifacts\...\trace.zip          │
-└────────┴─────────────────┴─────────────┴───────┴──────────────────────────────────┘
-Summary JSON: artifacts\summary.json
-Inspect trace: uv run playwright show-trace artifacts\...\trace.zip
 ```
 ## 7. CLI Commands and Built-in Specs
 ### 7.1. CLI Commands
