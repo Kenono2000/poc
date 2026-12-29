@@ -9,6 +9,9 @@ params:
   - email: "qa-tester@enterprise.internal"
     role: "disciple"
     question: "What does the Bible say about wisdom?"
+  - email: "qa-tester@enterprise.internal"
+    role: "disciple"
+    question: "where can i find God?"
 steps:
   - action: goto
     value: /
@@ -60,6 +63,10 @@ assertions:
     locator: { by: text, value: "Token Quota Exceeded / Turn-Off Active" }
   - type: hidden
     locator: { by: text, value: "No authorized documentation found" }
+  - type: hidden
+    locator: { by: text, value: "I do not have verified, authorized information to answer that." }
+  - type: hidden
+    locator: { by: text, value: "I do not have sufficient information in the authorized documents to answer this question." }
   - type: hidden
     locator: { by: testid, value: stException }
   - type: hidden

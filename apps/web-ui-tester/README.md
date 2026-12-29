@@ -26,6 +26,7 @@ Dual-mode Python Web UI automated testing tool powered by Playwright, pytest, Py
   - [10.1. Reliability Lessons](#101-reliability-lessons)
   - [10.2. Verification Commands](#102-verification-commands)
 - [11. Companion Repositories](#11-companion-repositories)
+- [12. Appendix Acronyms and Full Names](#12-appendix-acronyms-and-full-names)
 ## 1. Architecture
 ### 1.1. Execution Flow
 ```mermaid
@@ -240,7 +241,7 @@ TEST_PASSWORD=change-me
 | Run chat E2E spec | `uv run uitest run tests/specs/enterprise_rag_chat_submit.yaml` |
 | Run OAuth gate spec | `uv run uitest run tests/specs/enterprise_rag_oauth_gate.yaml` |
 | Run demo login spec | `uv run uitest run tests/specs/example_login.yaml` |
-| Run unattended RAG E2E | `.\tests\run_rag_e2e.ps1` |
+| Run unattended RAG E2E | `uv run uitest run tests/specs -m "rag and dev-auth"` (or wrap with `.\tests\run_rag_e2e.ps1` to auto-start/stop Streamlit) |
 | Run by marker | `uv run uitest run tests/specs -m smoke` |
 | Run in parallel | `uv run uitest run tests/specs -n auto` |
 | Generate HTML report | `uv run uitest run tests/specs --html artifacts/report.html` |
@@ -317,3 +318,38 @@ For backend SDLC incident-intake playbooks, AST/policy guardrails, and full comp
 | :--- | :--- | :--- |
 | enterprise-rag-pgvector-rbac | D:\src\enterprise-rag-pgvector-rbac\README.md | /api/v1/incidents SDLC workflow, HITL approval, RBAC/auth deps, and RAG pytest suite |
 | quality-gate | D:\src\quality-gate\README.md | AST/policy guardrails, secret scanning, --prove attestation, and quality-gate pytest suite |
+## 12. Appendix Acronyms and Full Names
+**Table 12.1 — Acronyms and full names used in this README, grouped by category.**
+| Category | Acronym | Full Name |
+| :--- | :--- | :--- |
+| **AI and Testing** | BDD | Behavior-Driven Development |
+| **AI and Testing** | DSL | Domain-Specific Language |
+| **AI and Testing** | E2E | End-to-End |
+| **AI and Testing** | LLM | Large Language Model |
+| **AI and Testing** | POM | Page Object Model |
+| **AI and Testing** | QA | Quality Assurance |
+| **AI and Testing** | RAG | Retrieval-Augmented Generation |
+| **Security and Auth** | 2FA | Two-Factor Authentication |
+| **Security and Auth** | JWT | JSON Web Token |
+| **Security and Auth** | MFA | Multi-Factor Authentication |
+| **Security and Auth** | OAuth | Open Authorization |
+| **Security and Auth** | RBAC | Role-Based Access Control |
+| **Security and Auth** | SSO | Single Sign-On |
+| **Security and Auth** | TOTP | Time-Based One-Time Password |
+| **Security and Auth** | TTL | Time to Live |
+| **Web and Formats** | API | Application Programming Interface |
+| **Web and Formats** | CSS | Cascading Style Sheets |
+| **Web and Formats** | DOM | Document Object Model |
+| **Web and Formats** | HTML | Hypertext Markup Language |
+| **Web and Formats** | HTTP | Hypertext Transfer Protocol |
+| **Web and Formats** | JSON | JavaScript Object Notation |
+| **Web and Formats** | UI | User Interface |
+| **Web and Formats** | URL | Uniform Resource Locator |
+| **Web and Formats** | XML | Extensible Markup Language |
+| **Web and Formats** | YAML | YAML Ain't Markup Language |
+| **DevOps and Tooling** | AST | Abstract Syntax Tree |
+| **DevOps and Tooling** | CI | Continuous Integration |
+| **DevOps and Tooling** | CLI | Command-Line Interface |
+| **DevOps and Tooling** | IDE | Integrated Development Environment |
+| **DevOps and Tooling** | OS | Operating System |
+| **DevOps and Tooling** | SDLC | Software Development Life Cycle |
