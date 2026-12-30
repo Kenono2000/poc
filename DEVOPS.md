@@ -4,7 +4,7 @@ Local AI services, container deployment, PostgreSQL upgrades, Windows diagnostic
 - [1. Service Ports and Endpoints](#1-service-ports-and-endpoints)
 - [2. Local AI Models and Containers](#2-local-ai-models-and-containers)
   - [2.1 Ollama Models](#21-ollama-models)
-  - [2.2 Ollama Install, Run and Health Test](#22-ollama-install-run-and-health-test)
+  - [2.2 Ollama Install Run and Health Test](#22-ollama-install-run-and-health-test)
   - [2.3 PostgreSQL 17 with pgvector and CLI Connect](#23-postgresql-17-with-pgvector-and-cli-connect)
   - [2.4 Jaeger All-in-One](#24-jaeger-all-in-one)
   - [2.5 Open WebUI Update and Run](#25-open-webui-update-and-run)
@@ -15,20 +15,20 @@ Local AI services, container deployment, PostgreSQL upgrades, Windows diagnostic
   - [4.1 Move and Force Delete](#41-move-and-force-delete)
   - [4.2 Isolate Locked Items](#42-isolate-locked-items)
   - [4.3 Find and Kill Locking Process](#43-find-and-kill-locking-process)
-- [5. Environment, Python, Diagnostics, Git and Flutter](#5-environment-python-diagnostics-git-and-flutter)
+- [5. Environment Python Diagnostics Git and Flutter](#5-environment-python-diagnostics-git-and-flutter)
   - [5.1 Environment and Junctions](#51-environment-and-junctions)
   - [5.2 Python with uv](#52-python-with-uv)
   - [5.3 System Diagnostics](#53-system-diagnostics)
   - [5.4 Git](#54-git)
   - [5.5 Flutter](#55-flutter)
-- [6. Scraping, Ingestion and Firebase Pipeline](#6-scraping-ingestion-and-firebase-pipeline)
+- [6. Scraping Ingestion and Firebase Pipeline](#6-scraping-ingestion-and-firebase-pipeline)
   - [6.1 Category List](#61-category-list)
   - [6.2 Scrape and Combine per Category](#62-scrape-and-combine-per-category)
   - [6.3 Ingest Combined JSON](#63-ingest-combined-json)
   - [6.4 PowerShell Profile Script](#64-powershell-profile-script)
 ## 1. Service Ports and Endpoints
 | Service | Host Port | Key Endpoints / Notes |
-| --- | --- | --- |
+|---|---|---|
 | Ollama API | `11434` | `/api/chat`, `/api/generate` (native); `/v1/chat/completions` (OpenAI-compatible); `http://localhost:11434` (Anthropic base) |
 | PostgreSQL + pgvector | `5432` | Primary DB: `enterprise_rag` |
 | Jaeger UI | `16686` | Tracing UI; also binds `4317`/`4318` (OTLP), `9411` (Zipkin), `14268`, `14250`, UDP `5775`/`6831`/`6832`/`5778` |
@@ -36,12 +36,12 @@ Local AI services, container deployment, PostgreSQL upgrades, Windows diagnostic
 ## 2. Local AI Models and Containers
 ### 2.1 Ollama Models
 | Model | Profile |
-| --- | --- |
+|---|---|
 | `llama3.2:1b` | Fastest / ultra-lightweight |
 | `phi:2.7b` | Low resource |
 | `gemma:2b` | Compact / edge |
 | `mistral:7b` | Balanced |
-### 2.2 Ollama Install, Run and Health Test
+### 2.2 Ollama Install Run and Health Test
 ```powershell
 # Upgrade host & run Ollama container
 winget upgrade Ollama.Ollama
@@ -82,8 +82,9 @@ Optimize-VHD -Path "D:\Docker\wsl\DockerDesktopWSL\disk\docker_data.vhdx" -Mode 
 ```
 ## 3. PostgreSQL Upgrade Runbook
 Upgrade path: PostgreSQL 17 → 18. Keep the legacy volume until verified.
+
 | Step | Action | Command |
-| --- | --- | --- |
+|---|---|---|
 | 1 | Start temp PG 17 | `docker run -d --name pg17-temp -e POSTGRES_USER=rag_user -e POSTGRES_PASSWORD=rag_password -p 5433:5432 -v pgvector_data:/var/lib/postgresql/data pgvector/pgvector:pg17` |
 | 2 | Dump | `docker exec -t pg17-temp pg_dumpall -U rag_user > d:\src\backup_pg17.sql` |
 | 3 | Validate header | `Get-Content d:\src\backup_pg17.sql -TotalCount 5` |
@@ -111,7 +112,7 @@ winget install Microsoft.Sysinternals.Handle
 handle.exe -accepteula "C:\src"
 Stop-Process -Id <PID> -Force
 ```
-## 5. Environment, Python, Diagnostics, Git and Flutter
+## 5. Environment Python Diagnostics Git and Flutter
 ### 5.1 Environment and Junctions
 ```powershell
 # NTFS junction
@@ -125,11 +126,12 @@ New-Item -ItemType Junction -Path "C:\Users\KenWong" -Target "C:\Users\Ken Wong"
   - `OLLAMA_MODELS` → `D:\AI_Models\Ollama` (User & Machine)
 ### 5.2 Python with uv
 | Action | Command |
-| --- | --- |
+|---|---|
 | Install dependencies | `uv pip install -r requirements.txt` |
 | Locate interpreters | `uv python find` / `uv python find --system` |
 | Initialize / import | `uv init --bare` / `uv add -r requirements.txt` |
 | Daily management | `uv sync` \| `uv add <pkg>` \| `uv remove <pkg>` \| `uv run <cmd>` |
+
 ```powershell
 # Test run
 uv run --with pytest --with ruff python -m pytest --basetemp=.pytest_tmp -q --tb=short
@@ -166,7 +168,7 @@ git branch -vv
 ```bash
 flutter pub get | flutter run -d chrome | flutter run -d web-server | flutter devices | flutter clean | flutter doctor
 ```
-## 6. Scraping, Ingestion and Firebase Pipeline
+## 6. Scraping Ingestion and Firebase Pipeline
 ### 6.1 Category List
 ```powershell
 .\.venv\Scripts\Activate.ps1
