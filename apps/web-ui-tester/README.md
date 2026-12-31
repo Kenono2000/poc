@@ -282,6 +282,7 @@ uv run playwright codegen http://localhost:8501
 uv run playwright codegen http://localhost:8501 --target pytest-playwright -o tests\test_recorded.py
 uv run playwright codegen http://localhost:8501 --load-storage artifacts\auth\storage_state.admin.json
 ```
+
 **Table 8.1 — Playwright codegen calls mapped to YAML spec equivalents.**
 | Recorded Playwright Call | YAML Spec Equivalent |
 |---|---|
@@ -294,6 +295,7 @@ uv run playwright codegen http://localhost:8501 --load-storage artifacts\auth\st
 Validate and execute any newly recorded spec with `uv run uitest validate tests/specs/<name>.yaml` and `uv run uitest run tests/specs/<name>.yaml`.
 ## 9. Reporting Status and Artifacts
 Each YAML spec executes as a `YAMLSpecItem` inside pytest: **PASS (`.`)** when all steps and assertions succeed within `timeout_ms`, **FAIL (`F`)** on any timeout, strict-mode error, missing env/auth, or assertion failure, and **SKIP (`s`)** when excluded by marker or `skip`.
+
 **Table 9.1 — Test reporting outputs, triggers, and artifact paths.**
 | Output | When Created | Path | Purpose |
 |---|---|---|---|
@@ -342,6 +344,7 @@ For backend SDLC incident-intake playbooks, AST/policy guardrails, and full comp
 | `quality-gate` | [`quality-gate/README.md`](../../../quality-gate/README.md) | AST/policy guardrails, secret scanning, `--prove` attestation, and quality-gate pytest suite |
 ## 12. Appendix Acronyms and Full Names
 Shared platform acronyms live in [`enterprise-rag-pgvector-rbac/README.md`](../../../enterprise-rag-pgvector-rbac/README.md#11-appendix-acronyms-and-full-names). Repo-specific acronyms only:
+
 **Table 12.1 — Acronyms and full names used in this README, grouped by category.**
 | Category | Acronym | Full Name |
 |---|---|---|
