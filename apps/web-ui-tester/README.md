@@ -139,7 +139,7 @@ Inspect trace: uv run playwright show-trace artifacts\...\trace.zip
 | `src/uitest/dsl/runner.py` | YAML spec discovery, validation, placeholder interpolation (including `locator.value` and `locator.name`), and execution. |
 | `src/uitest/fixtures/auth.py` | `AuthManager` caching per-role `storage_state.<role>.json` files with TTL expiry and `clear()`. |
 | `src/uitest/fixtures/artifacts.py` | Failure capture helpers for full-page `failure.png`, `trace.zip`, and `console_errors.txt`. |
-| `src/uitest/pytest_plugin.py` | `pytest_collect_file` hook discovering `*.yaml`/`*.yml` under `specs/`, pause support, and automatic `artifacts/summary.json` hooks. |
+| `src/uitest/pytest_plugin.py` | `pytest_collect_file` hook discovering `*.yaml`/`*.yml` under `specs/`, session-scoped Playwright browser reuse (fresh isolated `BrowserContext` per test, torn down in `pytest_sessionfinish`), pause support, and automatic `artifacts/summary.json` hooks. |
 | `src/uitest/reporting/summary.py` | `RunSummary` + `TestResult` JSON writer and Rich console report renderer (panel, table, trace hints). |
 | `src/uitest/cli.py` | Typer CLI (`validate`, `list`, `run`, `clear-auth`). |
 | `pages/` | Example Page Object Model (`BasePage`, `LoginPage`). |

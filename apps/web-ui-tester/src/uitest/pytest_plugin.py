@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import time
 from pathlib import Path
@@ -20,6 +21,48 @@ from uitest.reporting.summary import RunSummary, TestResult, render_console_repo
 _SUMMARY_KEY = pytest.StashKey[RunSummary]()
 _START_TIME_KEY = pytest.StashKey[float]()
 _ACTIVE_CONFIG: pytest.Config | None = None
+_LOGGER = logging.getLogger(__name__)
+_SESSION_PW: Any = None
+_SESSION_BROWSER: Any = None
+_SESSION_BROWSER_KEY: tuple[str, bool, int] | None = None
+
+
+def _get_session_browser(settings: UITestSettings) -> Any:
+    """Reuse one Playwright browser process per session across isolated contexts."""
+    global _SESSION_PW, _SESSION_BROWSER, _SESSION_BROWSER_KEY
+    key = (settings.browser, settings.headless, settings.slow_mo_ms)
+    if (
+        _SESSION_BROWSER is not None
+        and _SESSION_BROWSER_KEY == key
+        and _SESSION_BROWSER.is_connected()
+    ):
+        return _SESSION_BROWSER
+    _close_session_browser()
+    from playwright.sync_api import sync_playwright
+
+    _SESSION_PW = sync_playwright().start()
+    _SESSION_BROWSER = launch_browser(_SESSION_PW, settings)
+    _SESSION_BROWSER_KEY = key
+    return _SESSION_BROWSER
+
+
+def _close_session_browser() -> None:
+    """Tear down the session-scoped Playwright browser and driver if active."""
+    global _SESSION_PW, _SESSION_BROWSER, _SESSION_BROWSER_KEY
+    browser, pw = _SESSION_BROWSER, _SESSION_PW
+    _SESSION_BROWSER = None
+    _SESSION_PW = None
+    _SESSION_BROWSER_KEY = None
+    if browser is not None:
+        try:
+            browser.close()
+        except Exception as exc:
+            _LOGGER.debug("Ignoring browser close error during teardown: %s", exc)
+    if pw is not None:
+        try:
+            pw.stop()
+        except Exception as exc:
+            _LOGGER.debug("Ignoring Playwright stop error during teardown: %s", exc)
 
 
 class YAMLSpecItem(pytest.Item):
@@ -33,8 +76,6 @@ class YAMLSpecItem(pytest.Item):
             self.add_marker(tag)
 
     def runtest(self) -> None:
-        from playwright.sync_api import sync_playwright
-
         settings = UITestSettings()
         settings.ensure_dirs()
         auth_manager = AuthManager(settings.auth_dir, ttl_seconds=settings.auth_ttl_seconds)
@@ -50,43 +91,44 @@ class YAMLSpecItem(pytest.Item):
             state_path = candidate
 
         console_errors: list[str] = []
-        with sync_playwright() as pw:
-            browser = launch_browser(pw, settings)
-            context = create_context(browser, settings, storage_state=state_path)
-            if settings.trace_on_failure:
-                context.tracing.start(screenshots=True, snapshots=True, sources=True)
-            page = context.new_page()
-            page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
-            page.on("pageerror", lambda err: console_errors.append(str(err)))
-            failed = False
-            try:
-                run_spec(
-                    page,
-                    self.spec,
-                    default_base_url=settings.base_url,
-                    default_timeout_ms=settings.timeout_ms,
-                    env=settings.runtime_env(),
-                    params=self.params,
-                )
-            except Exception:
-                failed = True
-                capture_failure_artifacts(
-                    page,
-                    context,
-                    base_dir=settings.artifacts_dir,
-                    test_name=self.nodeid,
-                    console_errors=console_errors,
-                    screenshot=settings.screenshot_on_failure,
-                    trace=settings.trace_on_failure,
-                )
-                raise
-            finally:
-                if settings.pause_seconds > 0 and not settings.headless:
-                    page.wait_for_timeout(int(settings.pause_seconds * 1000))
-                if not failed and settings.trace_on_failure:
-                    context.tracing.stop()
-                context.close()
-                browser.close()
+        browser = _get_session_browser(settings)
+        context = create_context(browser, settings, storage_state=state_path)
+        if settings.trace_on_failure:
+            context.tracing.start(screenshots=True, snapshots=True, sources=True)
+        page = context.new_page()
+        page.on(
+            "console",
+            lambda msg: console_errors.append(msg.text) if msg.type == "error" else None,
+        )
+        page.on("pageerror", lambda err: console_errors.append(str(err)))
+        failed = False
+        try:
+            run_spec(
+                page,
+                self.spec,
+                default_base_url=settings.base_url,
+                default_timeout_ms=settings.timeout_ms,
+                env=settings.runtime_env(),
+                params=self.params,
+            )
+        except Exception:
+            failed = True
+            capture_failure_artifacts(
+                page,
+                context,
+                base_dir=settings.artifacts_dir,
+                test_name=self.nodeid,
+                console_errors=console_errors,
+                screenshot=settings.screenshot_on_failure,
+                trace=settings.trace_on_failure,
+            )
+            raise
+        finally:
+            if settings.pause_seconds > 0 and not settings.headless:
+                page.wait_for_timeout(int(settings.pause_seconds * 1000))
+            if not failed and settings.trace_on_failure:
+                context.tracing.stop()
+            context.close()
 
 
 class YAMLSpecFile(pytest.File):
@@ -240,8 +282,9 @@ def pytest_runtest_makereport(item: pytest.Item, call: pytest.CallInfo[Any]) -> 
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
-    """Write artifacts/summary.json and print a Rich console report on exit."""
+    """Close shared browser, write artifacts/summary.json, and print console report."""
     global _ACTIVE_CONFIG
+    _close_session_browser()
     if hasattr(session.config, "workerinput"):
         return
     summary = session.config.stash.get(_SUMMARY_KEY, None)
