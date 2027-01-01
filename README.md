@@ -90,7 +90,7 @@ flowchart TB
     SIME --> PE
 ```
 
-### Core Data Model (`src/skillguard/models.py`)
+### Core Data Model src skillguard models.py
 - **`SkillNode`**: `id`, `name`, `scope` (`global` | `project` | `plugin` | `builtin`), `path`, `priority`, `frontmatter` (`description`, `triggers`, `dependencies`), `metrics` (`token_count`, `imperative_count`, `last_modified`), plus `body`, `imperatives`, `has_negative_guardrail`, `hardcoded_paths`, `references`, and `detected_dependencies`. Backwards-compatible `description` and `token_count` properties are retained.
 - **`ConflictReport`**: `severity` (`critical` | `warning` | `info`), `type` (`name_collision` | `trigger_overlap` | `rule_contradiction` | `missing_dependency`), `involvedSkills`, `explanation`, `suggestedResolution`, plus `similarity`, `effectiveSkill`, and `shadowedSkills`. Serialized JSON uses the README field names while Python keeps `conflict_type`/`skills` aliases.
 - **`PredictionReport`**: `severity`, `issueType`, `target`, `riskScore` (0–100), `message`, `suggestion`, `evidence`. Supported issue types: `token_bloat`, `trigger_ambiguity`, `missing_guardrail`, `brittle_path`, `false_positive_trigger`, `false_negative_trigger`, `instruction_drift`, `stale_reference`.
@@ -116,7 +116,7 @@ flowchart TB
 - `GET /healthz` returns a simple health response.
 - Tabs: Conflicts, Predictions, Skills, Matrix, Risk Scorecards; includes severity/scope filters, search, and a skill detail modal.
 
-### Configuration & Environment Variables
+### Configuration and Environment Variables
 - `SKILLGUARD_PLUGIN_DIRS`: OS-path-separated extra plugin skill roots.
 - `SKILLGUARD_MCP_SERVERS`: comma-separated MCP server names to merge into the active environment.
 - `SKILLGUARD_AGENTS`: comma-separated subagent names to merge into the active environment.
@@ -125,7 +125,7 @@ flowchart TB
 
 ### Architecture Options Comparison
 | Dimension | Option A: FastAPI Backend + Next.js Frontend | Option B: Lightweight CLI + Embedded Web Dashboard (MVP) |
-| :--- | :--- | :--- |
+|---|---|---|
 | **Setup & Footprint** | Heavier: Python venv + Node.js/npm, two dev servers (or Docker). | Very light: single installable package (`pipx`), one command (`skillguard ui`). |
 | **CI/CD & Automation** | Needs extra API/script wrappers for GitHub Actions or pre-commit hooks. | **Native fit**: `skillguard check --fail-on warning` runs directly in terminal, pre-commit, and CI. |
 | **AI / ML & Embeddings** | **Strongest**: Python ecosystem (`sentence-transformers`, `litellm`, `pydantic`). | Good: lightweight TF-IDF by default, optional `sentence-transformers` embedding backend. |

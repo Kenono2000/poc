@@ -2,7 +2,6 @@
 **Source:** https://www.learnpython.org/ (27 lessons) + w3schools.com Python tutorials (8 additional topics)
 
 ## Table of Contents
-
 | # | Topic | Anchor |
 |---|-------|--------|
 | 1 | Variables and Types | [#1-variables-and-types](#1-variables-and-types) |
@@ -293,7 +292,7 @@ if name == "John" and age == 23:
 if name == "John" or name == "Rick":
     print("Your name is either John or Rick.")
 ```
-#### The "in" operator
+#### The in operator
 The "in" operator could be used to check if a specified object exists within an iterable object container, such as a list:
 ```python
 name = "John"
@@ -333,7 +332,7 @@ Here are some examples for objects which are considered as empty:
 2. An empty list: []
 3. The number zero: 0
 4. The false boolean variable: False
-#### The 'is' operator
+#### The is operator
 Unlike the double equals operator "==", the "is" operator does not match the values of the variables, but the instances themselves. For example:
 ```python
 x = [1,2,3]
@@ -341,7 +340,7 @@ y = [1,2,3]
 print(x == y) # Prints out True
 print(x is y) # Prints out False
 ```
-#### The "not" operator
+#### The not operator
 Using "not" before a boolean expression inverts it:
 ```python
 print(not False) # Prints out True
@@ -350,7 +349,7 @@ print((not False) == (False)) # Prints out False
 ## 7. Loops
 **URL:** https://www.learnpython.org/en/Loops
 There are two types of loops in Python, for and while.
-#### The "for" loop
+#### The for loop
 For loops iterate over a given sequence. Here is an example:
 ```python
 primes = [2, 3, 5, 7]
@@ -371,7 +370,7 @@ for x in range(3, 6):
 for x in range(3, 8, 2):
     print(x)
 ```
-#### "while" loops
+#### while loops
 While loops repeat as long as a certain boolean condition is met. For example:
 ```python
 # Prints out 0,1,2,3,4
@@ -380,7 +379,7 @@ while count < 5:
     print(count)
     count += 1  # This is the same as count = count + 1
 ```
-#### "break" and "continue" statements
+#### break and continue statements
 **break** is used to exit a for loop or a while loop, whereas **continue** is used to skip the current block, and return to the "for" or "while" statement. A few examples:
 ```python
 # Prints out 0,1,2,3,4
@@ -397,7 +396,7 @@ for x in range(10):
         continue
     print(x)
 ```
-#### Can we use "else" clause for loops?
+#### Can we use else clause for loops?
 - Unlike languages like C,CPP..
 - we can use **else** for loops.
 - When the loop condition of "for" or "while" statement fails then code part in "else" is executed.
@@ -527,7 +526,7 @@ myobjectx = MyClass()
 myobjectx.function()
 ```
 The above would print out the message, "This is a message inside the class."
-#### init()
+#### init
 The `__init__()` function, is a special function that is called when the class is being initiated. It's used for assigning values in a class.
 ```python
 class NumberHolder:
@@ -745,7 +744,7 @@ __all__ = ["bar"]
 ## 12. Input and Output
 **URL:** https://www.learnpython.org/en/Input_and_Output
 Taking input and showing output in the required way plays an important role in interactive coding. So let's focus on input and output of various data types.
-#### input()
+#### input
 Use `input()` to read a line of text from stdin. It always returns a string, so convert it to the data type you need with `int()`, `float()`, or `str()`.
 ```python
 # Prints out the input received from stdin
@@ -1164,7 +1163,7 @@ def return_num(num):
 return_num(5) # should return 15
 ```
 Decorators can completely ignore the original function or manipulate its doc string and arguments. See http://wiki.python.org/moin/PythonDecoratorLibrary for advanced examples.
-## 25. Map, Filter, Reduce
+## 25. Map Filter Reduce
 **URL:** https://www.learnpython.org/en/Map%2C_Filter%2C_Reduce
 ### Tutorial
 `map`, `filter`, and `reduce` apply functions across iterables without manual loops. `map` and `filter` are built-ins; `reduce` is imported from `functools`.
@@ -1282,7 +1281,7 @@ print(result)
 ```
 With `initial=10`, the result is `78`. That's all about Python's Map, Reduce, and Filter.
 
-## 26. Python Casting (Type Conversion)
+## 26. Python Casting Type Conversion
 **URL:** https://www.w3schools.com/python/python_casting.asp
 Casting in Python is done using constructor functions:
 - **`int()`** – constructs an integer from an integer literal, float (rounds down), or string (if it represents a whole number)
@@ -1334,7 +1333,7 @@ import os
 os.remove("demofile.txt")
 ```
 
-## 28. Python Dates (datetime)
+## 28. Python Dates datetime
 **URL:** https://www.w3schools.com/python/python_datetime.asp
 Python has a built-in `datetime` module for working with dates and times:
 ```python
@@ -1454,7 +1453,7 @@ myfunc()
 print(x)  # 200
 ```
 
-## 34. General Catches, Tips, Hints, and Common Findings
+## 34. General Catches Tips Hints and Common Findings
 ### Collections Comparison and Default Values
 ```mermaid
 %%{init: {'flowchart': {'nodeSpacing': 15, 'rankSpacing': 25, 'padding': 8}}}%%
@@ -1473,4 +1472,5 @@ flowchart TD
 | **`array.array`** `array("i", [1, 2])` | Mutable, ordered, **single C type**, `O(n)` `in` | Compact numeric sequences | `append(x)`, `insert(i, x)`, `remove(x)`, `pop([i])`, `clear()`, `index(x)`, `count(x)`, `extend(iterable)`, `tobytes()`, `frombytes()` |
 | **`set`** `{1, 2}` | Mutable, unordered, unique, hashable, `O(1)` `in` | Deduplication, fast membership, set math | `add(x)`, `update(other)`, `remove(x)`, `discard(x)`, `pop()`, `clear()`, `copy()`, `union(other)`, `intersection(other)`, `difference(other)`, `symmetric_difference(other)` |
 | **`dict`** `{"a": 1}` | Mutable, insertion-ordered, unique keys, `O(1)` lookup | Key-value mappings, fast lookups | `keys()`, `values()`, `items()`, `get(key, default=None)`, `pop(key[, default])`, `popitem()`, `clear()`, `update([other])`, `setdefault(key, default=None)`, `copy()`, `fromkeys(iterable, value=None)` |
+
 - **Tip:** `next(iter(x), default)` works on any iterable (`list`, `tuple`, `array`, `set`, generator) to safely grab the first item.
