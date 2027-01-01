@@ -26,12 +26,23 @@ _load_env(Path(__file__).resolve().parents[2] / '.env')
 
 CLIENT_ID = os.environ['GCP_CLIENT_ID']
 CLIENT_SECRET = os.environ['GCP_CLIENT_SECRET']
-REDIRECT_URI = 'http://localhost:8501'
 SCOPE = 'https://www.googleapis.com/auth/userinfo.email'
 
 # Google endpoint addresses
 AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
 TOKEN_URL = 'https://oauth2.googleapis.com/token'
+
+def find_free_port(start_port=8501, max_port=8520):
+    """Find a free port starting from start_port."""
+    import socket
+    for port in range(start_port, max_port + 1):
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                s.bind(('', port))
+                return port
+        except OSError:
+            continue
+    raise RuntimeError(f"No free port found in range {start_port}-{max_port}")
 
 class OAuthHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
@@ -41,7 +52,7 @@ class OAuthHandler(http.server.BaseHTTPRequestHandler):
         
         if 'code' in params:
             auth_code = params['code'][0]
-            print(f'\n✅ Authorization code obtained: {auth_code}')
+            print(f'\n[OK] Authorization code obtained: {auth_code}')
             
             # Send success page to browser
             self.send_response(200)
@@ -54,7 +65,7 @@ class OAuthHandler(http.server.BaseHTTPRequestHandler):
             self.server.done = True
         elif 'error' in params:
             error = params['error'][0]
-            print(f'\n❌ Authorization failed: {error}')
+            print(f'\n[ERROR] Authorization failed: {error}')
             self.send_response(400)
             self.send_header('Content-type', 'text/html; charset=utf-8')
             self.end_headers()
@@ -67,11 +78,13 @@ class OAuthHandler(http.server.BaseHTTPRequestHandler):
     
     def exchange_code_for_token(self, code):
         """Exchange authorization code for access token"""
+        # Use the redirect_uri that was used for authorization
+        redirect_uri = self.server.redirect_uri
         data = urllib.parse.urlencode({
             'code': code,
             'client_id': CLIENT_ID,
             'client_secret': CLIENT_SECRET,
-            'redirect_uri': REDIRECT_URI,
+            'redirect_uri': redirect_uri,
             'grant_type': 'authorization_code'
         }).encode('utf-8')
         
@@ -81,21 +94,25 @@ class OAuthHandler(http.server.BaseHTTPRequestHandler):
         try:
             with urllib.request.urlopen(req) as response:
                 token_data = json.loads(response.read().decode())
-                print('\n🎉 Token obtained successfully!')
+                print('\n[OK] Token obtained successfully!')
                 if 'id_token' in token_data:
                     print(f"ID Token: {token_data.get('id_token')}")
                 print(f"Access Token: {token_data.get('access_token')}")
                 if 'refresh_token' in token_data:
                     print(f"Refresh Token: {token_data.get('refresh_token')}")
         except urllib.error.HTTPError as e:
-            print(f'\n❌ Token exchange failed: {e.read().decode()}')
+            print(f'\n[ERROR] Token exchange failed: {e.read().decode()}')
     
     def log_message(self, format, *args):
         # Suppress default logs to keep the terminal clean
         pass
 
 def main():
-    # 1. Build the authorization URL
+    # 1. Find a free port for OAuth callback
+    port = find_free_port()
+    REDIRECT_URI = f'http://localhost:{port}'
+    
+    # 2. Build the authorization URL
     params = {
         'client_id': CLIENT_ID,
         'redirect_uri': REDIRECT_URI,
@@ -106,17 +123,17 @@ def main():
     }
     auth_url = f"{AUTH_URL}?{urllib.parse.urlencode(params)}"
     
-    # 2. Start the local server to listen for callbacks
-    port = int(urllib.parse.urlparse(REDIRECT_URI).port)
+    # 3. Start the local server to listen for callbacks
     with socketserver.TCPServer(("", port), OAuthHandler) as httpd:
+        httpd.redirect_uri = REDIRECT_URI
         httpd.done = False
-        print(f'🚀 Listening on port {port}, waiting for Google callback...')
-        print(f'📎 If the browser does not open automatically, please manually visit:\n{auth_url}\n')
+        print(f'[INFO] Listening on port {port}, waiting for Google callback...')
+        print(f'[INFO] If the browser does not open automatically, please manually visit:\n{auth_url}\n')
         
-        # 3. Automatically open the browser for authorization
+        # 4. Automatically open the browser for authorization
         webbrowser.open(auth_url)
         
-        # 4. Wait until Google's OAuth callback (code or error) is received
+        # 5. Wait until Google's OAuth callback (code or error) is received
         while not httpd.done:
             httpd.handle_request()
 

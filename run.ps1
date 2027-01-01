@@ -1392,7 +1392,43 @@ function Invoke-WorkspaceAction {
             Write-Host "[ERROR] Script not found: $gcpScript" -ForegroundColor Red
             return
         }
-        & $PythonCmd $gcpScript
+
+        # Run the script and capture output
+        $output = & $PythonCmd $gcpScript 2>&1
+        Write-Host $output
+
+        # Ensure output is a single string (join lines if it's an array)
+        $outputString = $output -join "`n"
+
+        # Extract ID Token from output (format: "ID Token: <token>")
+        # Use case-insensitive, multiline regex to handle various output formats
+        if ($outputString -match '(?is)ID Token:\s+([^\s]+)') {
+            $idToken = $matches[1]
+            Write-Host "[OK] ID Token captured: $(Mask-Secret $idToken)" -ForegroundColor Green
+
+            # Update GOLDEN_SET_ID_TOKEN in quality-gate/.env (quoted value)
+            $qualityGateEnv = Join-Path $WorkspaceRoot "quality-gate\.env"
+            $quotedToken = "`"$idToken`""
+            if (Test-Path $qualityGateEnv) {
+                $envContent = Get-Content $qualityGateEnv -Raw
+                if ($envContent -match '(?m)^GOLDEN_SET_ID_TOKEN\s*=') {
+                    # Replace existing line
+                    $envContent = $envContent -replace '(?m)^GOLDEN_SET_ID_TOKEN\s*=.*', "GOLDEN_SET_ID_TOKEN=$quotedToken"
+                } else {
+                    # Append new line
+                    $envContent = $envContent.TrimEnd("`r`n") + "`nGOLDEN_SET_ID_TOKEN=$quotedToken"
+                }
+                Set-Content -Path $qualityGateEnv -Value $envContent -Encoding UTF8
+                Write-Host "[OK] Updated GOLDEN_SET_ID_TOKEN in $qualityGateEnv" -ForegroundColor Green
+            } else {
+                Write-Host "[WARN] quality-gate/.env not found at $qualityGateEnv" -ForegroundColor Yellow
+                Write-Host "      Creating new .env with GOLDEN_SET_ID_TOKEN..." -ForegroundColor Yellow
+                Set-Content -Path $qualityGateEnv -Value "GOLDEN_SET_ID_TOKEN=$quotedToken" -Encoding UTF8
+                Write-Host "[OK] Created $qualityGateEnv with GOLDEN_SET_ID_TOKEN" -ForegroundColor Green
+            }
+        } else {
+            Write-Host "[WARN] ID Token not found in script output. Check GCP OAuth flow." -ForegroundColor Yellow
+        }
     }
     { $_ -in "credits", "balance", "billing" } {
         Show-Header "API Credit & Balance Summary (OpenAI, Gemini, OpenRouter)" "Cyan"
