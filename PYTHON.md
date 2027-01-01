@@ -43,7 +43,7 @@
 ## 1. Variables and Types
 **URL:** https://www.learnpython.org/en/Variables_and_Types
 Python is completely object oriented, and not "statically typed". You do not need to declare variables before using them, or declare their type. Every variable in Python is an object. This tutorial will go over a few basic types of variables.
-#### Numbers
+### Numbers
 Python supports two types of numbers - integers(whole numbers) and floating point numbers(decimals). (It also supports complex numbers, which will not be explained in this tutorial). To define an integer, use the following syntax:
 ```python
 myint = 7
@@ -119,7 +119,7 @@ print(mylist[10])
 ## 3. Basic Operators
 **URL:** https://www.learnpython.org/en/Basic_Operators
 This section explains how to use basic operators in Python.
-#### Arithmetic Operators
+### Arithmetic Operators
 Just as any other programming languages, the addition, subtraction, multiplication, and division operators can be used with numbers.
 ```python
 number = 1 + 2 * 3 / 4.0
@@ -282,7 +282,7 @@ print(x < 3) # prints out True
 ```
 - Notice that variable assignment is done using a single equals operator "=", whereas comparison between two variables is done using the double equals operator "==".
 - The "not equals" operator is marked as "!=".
-#### Boolean operators
+### Boolean operators
 The "and" and "or" boolean operators allow building complex boolean expressions, for example:
 ```python
 name = "John"
@@ -349,7 +349,7 @@ print((not False) == (False)) # Prints out False
 ## 7. Loops
 **URL:** https://www.learnpython.org/en/Loops
 There are two types of loops in Python, for and while.
-#### The for loop
+### The for loop
 For loops iterate over a given sequence. Here is an example:
 ```python
 primes = [2, 3, 5, 7]
@@ -420,7 +420,7 @@ else:
 ```
 ## 8. Functions
 **URL:** https://www.learnpython.org/en/Functions
-#### What are Functions?
+### What are Functions?
 - Functions are a convenient way to divide your code into useful blocks, allowing us to order our code, make it more readable, reuse it and save some time.
 - Also functions are a key way to define interfaces so programmers can share their code.
 #### How do you write functions in Python?
@@ -481,7 +481,7 @@ class MyClass:
 myobjectx = MyClass()
 ```
 Now the variable "myobjectx" holds an object of the class "MyClass" that contains the variable and the function defined within the class called "MyClass".
-#### Accessing Object Variables
+### Accessing Object Variables
 To access the variable inside of the newly created object "myobjectx" you would do the following:
 ```python
 class MyClass:
@@ -558,7 +558,7 @@ phonebook = {
 }
 print(phonebook)
 ```
-#### Iterating over dictionaries
+### Iterating over dictionaries
 - Dictionaries can be iterated over, just like a list.
 - Since Python 3.7, dictionaries maintain insertion order — keys are remembered in the order they were first inserted.
 - To iterate over key value pairs, use the following syntax:
@@ -591,7 +591,7 @@ print(phonebook)
 ## 11. Modules and Packages
 **URL:** https://www.learnpython.org/en/Modules_and_Packages
 In programming, a module is a file with specific functionality. For example, one module may handle game logic while another handles rendering. Each module is a separate `.py` file that can be edited independently.
-#### Writing modules
+### Writing modules
 Modules in Python are just Python files with a .py extension. The name of the module is the same as the file name. A Python module can have a set of functions, classes, or variables defined and implemented. The example above includes two files: mygame/
 - mygame/game.py
 - mygame/draw.py
@@ -744,7 +744,7 @@ __all__ = ["bar"]
 ## 12. Input and Output
 **URL:** https://www.learnpython.org/en/Input_and_Output
 Taking input and showing output in the required way plays an important role in interactive coding. So let's focus on input and output of various data types.
-#### input
+### input
 Use `input()` to read a line of text from stdin. It always returns a string, so convert it to the data type you need with `int()`, `float()`, or `str()`.
 ```python
 # Prints out the input received from stdin
@@ -906,7 +906,6 @@ flowchart LR
     Try -->|"No Error"| Else["else block"] --> Finally
 ```
 Errors happen — bad input, unavailable resources, memory exhaustion, or programmer mistakes. Python handles these with exceptions. You may have seen one before:
-
 ```python
 print(a)
 #error
@@ -914,9 +913,7 @@ Traceback (most recent call last):
   File "<stdin>", line 1, in <module>
 NameError: name 'a' is not defined
 ```
-
 Sometimes you don't want exceptions to stop your program. Use `try/except` to handle them:
-
 ```python
 def do_stuff_with_number(n):
     print(n)
@@ -933,11 +930,9 @@ There, that wasn't too hard! You can do that with any exception. For more detail
 ## 19. Sets
 **URL:** https://www.learnpython.org/en/Sets
 Sets store unique items (no duplicates). They support set math: differences, intersections, and unions. For example, to collect unique words from a paragraph:
-
 ```python
 print(set("my name is Eric and Eric is my name".split()))
 ```
-
 This prints unique words: "my", "name", "is", "Eric", "and". Duplicates are automatically removed.
 
 For set operations with participants in events A and B:
@@ -1168,13 +1163,11 @@ Decorators can completely ignore the original function or manipulate its doc str
 ### Tutorial
 `map`, `filter`, and `reduce` apply functions across iterables without manual loops. `map` and `filter` are built-ins; `reduce` is imported from `functools`.
 
-##### Map
+#### Map
 `map(func, *iterables)` applies `func` to each element across one or more iterables. The `*` means you can pass as many iterables as `func` has arguments. In Python 3, `map` returns a lazy map object — wrap with `list()` to get a list:
-
 ```python
 list(map(func, *iterables))
 ```
-
 The number of arguments to `func` must match the number of iterables passed.
 ```python
 my_pets = ['alfred', 'tabitha', 'william', 'arla']
@@ -1185,29 +1178,24 @@ for pet in my_pets:
 print(uppered_pets)
 ```
 Which would then output `['ALFRED', 'TABITHA', 'WILLIAM', 'ARLA']` With `map()`:
-
 ```python
 # Python 3
 my_pets = ['alfred', 'tabitha', 'william', 'arla']
 uppered_pets = list(map(str.upper, my_pets))
 print(uppered_pets)
 ```
-
 Same result. Here `func` is `str.upper` (one argument) and `iterables` is `my_pets` (one iterable). `map` calls `str.upper` on each element automatically — you don't call `str.upper()` yourself.
 
 If `func` needs N arguments, pass N iterables. Example with `round()` (takes 2 args):
-
 ```python
 # Python 3
 circle_areas = [3.56773, 5.57668, 4.00914, 56.24241, 9.01344, 32.00013]
 result = list(map(round, circle_areas, range(1, 7)))
 print(result)
 ```
-
 `map` pairs elements positionally and stops when the shortest iterable is exhausted. So `map(round, circle_areas, range(1,3))` returns `[3.6, 5.58]`.
 
 You can also build a custom `zip()` with `map()`:
-
 ```python
 # Python 3
 my_strings = ['a', 'b', 'c', 'd', 'e']
@@ -1215,11 +1203,9 @@ my_numbers = [1, 2, 3, 4, 5]
 results = list(map(lambda x, y: (x, y), my_strings, my_numbers))
 print(results)
 ```
-
 Same result as `zip()` — no `def` needed, just a `lambda`.
 ##### Filter
 `filter(func, iterable)` passes each element through `func` and keeps only those that return `True`. `func` must return a boolean and take one argument:
-
 ```python
 # Python 3
 scores = [66, 90, 68, 59, 76, 60, 88, 74, 81, 65]
@@ -1268,8 +1254,7 @@ def custom_sum(first, second):
 result = reduce(custom_sum, numbers)
 print(result)
 ```
-The result is `68`. `reduce` applies `custom_sum` cumulatively: it combines the first two elements, then combines that result with the next element, and so on until the iterable is exhausted.
-Let's see what happens when I use the optional `initial` value.
+The result is `68`. `reduce` applies `custom_sum` cumulatively: it combines the first two elements, then combines that result with the next element, and so on until the iterable is exhausted. Let's see what happens when I use the optional `initial` value.
 ```python
 # Python 3
 from functools import reduce
@@ -1287,58 +1272,47 @@ Casting in Python is done using constructor functions:
 - **`int()`** – constructs an integer from an integer literal, float (rounds down), or string (if it represents a whole number)
 - **`float()`** – constructs a float from an integer, float, or string
 - **`str()`** – constructs a string from many data types (int, float, etc.)
-
 ```python
 x = int(1)       # x will be 1
 y = int(2.8)     # y will be 2
 z = int("3")     # z will be 3
-
 a = float(1)     # a will be 1.0
 b = float(2.8)   # b will be 2.8
 c = float("3")   # c will be 3.0
 d = float("4.2") # d will be 4.2
-
 e = str("s1")    # e will be 's1'
 f = str(2)       # f will be '2'
 g = str(3.0)     # g will be '3.0'
 ```
-
 ## 27. Python File Handling
 **URL:** https://www.w3schools.com/python/python_file_handling.asp
 Python's built-in `open()` function is used to open files and returns a file object.
 - **`open(filename, mode)`** – mode `"r"` read, `"w"` write (overwrites), `"a"` append, `"x"` create
 - Use `with` to automatically close the file:
-
 ```python
 # Read a file
 with open("demofile.txt", "r") as f:
     content = f.read()
-
 # Write to a file (overwrites)
 with open("demofile.txt", "w") as f:
     f.write("Hello World")
-
 # Append to a file
 with open("demofile.txt", "a") as f:
     f.write("\nNow the file has more content!")
-
 # Create a new file (fails if exists)
 with open("myfile.txt", "x") as f:
     f.write("New file")
 ```
-
 To delete a file, use the `os` module:
 ```python
 import os
 os.remove("demofile.txt")
 ```
-
 ## 28. Python Dates datetime
 **URL:** https://www.w3schools.com/python/python_datetime.asp
 Python has a built-in `datetime` module for working with dates and times:
 ```python
 import datetime
-
 x = datetime.datetime.now()
 print(x)              # current date and time
 print(x.year)         # year
@@ -1348,30 +1322,25 @@ print(x.hour)         # hour
 print(x.minute)       # minute
 print(x.strftime("%A"))  # weekday name
 ```
-
 Creating a specific date:
 ```python
 x = datetime.datetime(2020, 5, 17)
 print(x.strftime("%B %d, %Y"))  # "May 17, 2020"
 ```
-
 ## 29. Python JSON
 **URL:** https://www.w3schools.com/python/python_json.asp
 Python has a built-in `json` module for parsing JSON strings and converting Python objects to JSON:
 ```python
 import json
-
 # Parse JSON string into Python dict
 person = '{"name": "John", "age": 30, "city": "New York"}'
 y = json.loads(person)
 print(y["age"])  # 30
-
 # Convert Python dict to JSON string
 x = {"name": "John", "age": 30, "city": "New York"}
 y = json.dumps(x)
 print(y)  # {"name": "John", "age": 30, "city": "New York"}
 ```
-
 ## 30. Python PIP
 **URL:** https://www.w3schools.com/python/python_pip.asp
 PIP is Python's package manager, used to install and manage libraries/packages not in the standard library:
@@ -1381,7 +1350,6 @@ pip uninstall package_name     # remove a package
 pip show package_name          # show package info
 pip list                       # list installed packages
 ```
-
 Example: `pip install numpy` installs the NumPy library.
 
 ## 31. Python Class Inheritance
@@ -1394,30 +1362,25 @@ class Person:
         self.lastname = lname
     def printname(self):
         print(self.firstname, self.lastname)
-
 class Student(Person):
     def __init__(self, fname, lname, year):
         super().__init__(fname, lname)  # call parent init
         self.graduationyear = year
     def welcome(self):
         print("Welcome", self.firstname, self.lastname, "to the class of", self.graduationyear)
-
 s = Student("Mike", "Olsen", 2019)
 s.welcome()
 ```
-
 ## 32. Python Iterators
 **URL:** https://www.w3schools.com/python/python_iterators.asp
 An iterator is an object that contains a countable number of values and can be iterated upon. It implements `__iter__()` and `__next__()`:
 ```python
 mytuple = ("apple", "banana", "cherry")
 myit = iter(mytuple)
-
 print(next(myit))  # apple
 print(next(myit))  # banana
 print(next(myit))  # cherry
 ```
-
 You can also create your own iterator:
 ```python
 class MyNumbers:
@@ -1428,31 +1391,25 @@ class MyNumbers:
         x = self.a
         self.a += 1
         return x
-
 myclass = MyNumbers()
 myiter = iter(myclass)
 print(next(myiter))  # 1
 print(next(myiter))  # 2
 ```
-
 ## 33. Python Scope
 **URL:** https://www.w3schools.com/python/python_scope.asp
 Scope determines which part of the code can access a variable:
 - **Local scope** – variable defined inside a function, only accessible inside that function
 - **Global scope** – variable defined outside functions, accessible anywhere
 - Use `global` keyword to modify a global variable inside a function:
-
 ```python
 x = 300  # global
-
 def myfunc():
     global x
     x = 200  # modifies the global x
-
 myfunc()
 print(x)  # 200
 ```
-
 ## 34. General Catches Tips Hints and Common Findings
 ### Collections Comparison and Default Values
 ```mermaid

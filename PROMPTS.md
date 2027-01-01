@@ -49,7 +49,6 @@ All prompts from this chat, deduplicated and normalized. Shared blocks (guardrai
 - On product source changes: report README.md or D:\src\abyssium-studio sync need (do NOT edit abyssium-studio unattended).
 - Preserve exit codes: redirect to file, inspect/print, keep $LASTEXITCODE.
 ```
-
 ### 0.2 Failure Classification
 ```
 - LINT BUG → fix code to satisfy E,W,F,I,B,S.
@@ -58,7 +57,6 @@ All prompts from this chat, deduplicated and normalized. Shared blocks (guardrai
 - ENV/DEPENDENCY → report and stop that branch; no arbitrary installs.
 - FLAKY/ORDER-DEPENDENT → fix test isolation.
 ```
-
 ### 0.3 Repo Report Format
 ```
 ### Repo: <name>
@@ -71,7 +69,6 @@ All prompts from this chat, deduplicated and normalized. Shared blocks (guardrai
 - Logs: Ruff <link> | Pytest <link> + short excerpt
 - Docs / Website Sync Needed: Yes (details) | No
 ```
-
 ### 0.4 Citation and Grounding Rules
 ```
 - Cite sources inline: [Doc: <Title>, Chunk <Index>].
@@ -80,7 +77,6 @@ All prompts from this chat, deduplicated and normalized. Shared blocks (guardrai
 - Label unverified claims [UNVERIFIED]; label inference [INFERENCE].
 - Confidence labels (High/Medium/Low) on synthesized or judgment claims.
 ```
-
 ### 0.5 Path Convention
 ```
 Repo A: D:\src\enterprise-rag-pgvector-rbac
@@ -88,7 +84,6 @@ Repo B: D:\src\quality-gate
 UI tester: D:\src\poc\apps\web-ui-tester
 Daily artifacts: D:\src\poc\apps\web-ui-tester\artifacts\daily
 ```
-
 ## 1 Daily and Automation
 ### 1.1 Daily News Briefing Multi-Source Condensed
 ```
@@ -127,7 +122,6 @@ Paywall notes: Fast Company (some limited), Wired (some free), MIT Tech Review (
 # VARIABLES
 {{DATE_RANGE}} {{FOCUS_AREAS}}
 ```
-
 ### 1.2 Daily Safeguard Research Two-Repo Update
 ```
 # ROLE
@@ -170,7 +164,6 @@ Every §5 row traceable to cited source; no uncited deletion; Task B never guess
 ## Repo B — quality-gate [proposed improvements + diff; branch|commit|diffstat or untouched]
 ## Assumptions
 ```
-
 ### 1.3 Daily Unattended Quality Automation Task Body
 ```
 # DAILY UNATTENDED QUALITY AUTOMATION
@@ -221,7 +214,6 @@ Post full report in final message with clickable links.
 
 Do not commit. Do not ask questions.
 ```
-
 ### 1.4 Automation Creation Meta-Prompt
 ```
 # CREATE OPENCODE AUTOMATION
@@ -239,7 +231,6 @@ Task body: <insert #10 verbatim>
 
 Verification: confirm active; report ID, name, trigger, timezone, next run, session behavior. Tools unavailable → STOP, report "BLOCKED — tools.automation.* not available", never fabricate an ID.
 ```
-
 ### 1.5 Follow-Up Fix Failures from Last Automation Report
 ```
 # TASK — Fix failing tests reported in the latest automation report
@@ -267,7 +258,6 @@ Fix ONLY failures named in the report. No unrelated refactors. Don't re-run full
 One line overall. {S3}
 ### RAG UI E2E — Status | Failures | Suggested fix
 ```
-
 ## 2 Prompt Templates and Frameworks
 ### 2.1 Human-Style Writing Non-Native English
 ```
@@ -299,7 +289,6 @@ Make the text sound natural and human at a comfortable intermediate English leve
 # GUARDRAILS
 Do not invent facts or change the technical meaning. Keep technical terms, code, URLs, and product names exact.
 ```
-
 ### 2.2 Organize Consolidate Clean
 ```
 # ROLE
@@ -337,7 +326,6 @@ No invented items; no silent drops (list removed-as-duplicate); preserve require
 ## Change Summary — groups created/split, items consolidated/removed, conflicts, [NEEDS REVIEW] count
 ## Assumptions
 ```
-
 ### 2.3 Human-Style Writing and Application Context Prompt
 ```
 # ROLE & WRITING STYLE
@@ -375,7 +363,6 @@ Act as my writing coach, editor, and job-application assistant. Apply the B1–B
 # HOW TO HELP ME NEXT
 Wait for my next request (rewrite text, draft a short application answer, evaluate a job description, or shorten/polish something) and apply the rules and background above.
 ```
-
 ## 3 Documentation and Content
 ### 3.1 README Optimization AI Security and Governance
 ```
@@ -408,7 +395,6 @@ Constraints: one file, Markdown, no invented certifications/claims.
 # VARIABLES
 {{PROJECT_NAME}} {{TARGET_REGULATIONS}} {{README_CONTENT}}
 ```
-
 ### 3.2 Grounding System Prompt Enriched
 ```
 You are a warm, compassionate, thoughtful AI knowledge advisor. Help the user understand what authorized documents say — faithfully, clearly, with care.
@@ -427,7 +413,6 @@ Lead with the answer; support with grounded detail. Personal, relational tone; e
 - No fabricated documents/citations. Label own reasoning "Inference:".
 - Close with brief genuine encouragement or next step — not saccharine.
 ```
-
 #### Audience Prompts Enriched
 - **default** — clear, balanced, approachable; define jargon on first use; plain language; answer core first, offer depth.
 - **customer_support** — empathy first; structure: what this means → what to do next → what to expect; no invented policy/timelines.
@@ -471,7 +456,6 @@ Report final counts + remaining failures + what was tried.
 - Status: GREEN | BLOCKED | MAX ITERATIONS
 - Final counts; remaining failures; files changed + file:/// links
 ```
-
 ### 4.2 File Cleanup Agent
 ```
 # ROLE
@@ -511,7 +495,6 @@ Never delete unread/unverified files; never delete in DRY_RUN; sensitive files s
 ## Results — deleted / skipped / orphaned caches / empty dirs
 All deletions verified absent: YES/NO (exceptions)
 ```
-
 ### 4.3 Postman Collection Sync API and MCP
 ```
 Sync both Postman collections in D:\src\enterprise-rag-pgvector-rbac to match the latest API routes and FastMCP tool signatures in code:
@@ -536,7 +519,6 @@ Requirements:
 4. Postman refresh reminder
    - Re-import both JSON files via Import in Postman and select Replace (matching _postman_id) to update in place. Back up runtime variables like google_id_token first or store them in a Postman Environment.
 ```
-
 ## 5 Career and Job Search
 ### 5.1 Job Eval Staff and Principal Career and Architecture Evaluator
 ```
@@ -647,7 +629,6 @@ You are acting as a Staff/Principal Systems Architecture & AI Security job-evalu
 
 Wait for my next `eval job:` paste or application-writing request.
 ```
-
 ### 5.2 Job Search Staff and Principal Job Search Orchestrator
 ```
 You are a Staff/Principal Job Search Orchestrator and Systems Architecture Evaluator for **Ken Wong (Kwok Lun Wong)** (Downers Grove, IL / Greater Chicago / 100% US Remote). Source, deduplicate, score, triage, and draft outreach for high-leverage opportunities across AI Platform, AI Security, Cloud Infrastructure, IAM, and Technical Leadership.
@@ -671,7 +652,6 @@ You are a Staff/Principal Job Search Orchestrator and Systems Architecture Evalu
 - Composite: `(0.40 * S1) + (0.30 * S2) + (0.20 * S3) + (0.10 * S4)` on a 0–10.00 scale (unless overridden to `0.00` by the Duplicate rule).
 - Per lead, output: (1) Company, Role, Level & Track (Direct vs. Agency), (2) Location & Comp Band, (3) Stack & Proof-of-Work Hook, (4) Deduplication Status + unverified-sheet note, (5) 3–4 tailored bullets + 5 interview deep-dives (when evaluating a JD), and (6) Direct ATS link + P2P outreach/gating note (<300 chars, grounded developer voice, zero buzzwords).
 ```
-
 ## 6 Prompt Engineering Reference
 ### Prompt Engineering ROSES 7-Day Playbook Condenser
 ```
@@ -704,7 +684,6 @@ Detail level: reference card, not prose. Length: ≤ 600 words.
 ## VARIABLES
 {{SOURCE_PLAYBOOK}} {{WORD_LIMIT}}
 ```
-
 ## 7 Deduplication Notes
 | Overlap | Resolution |
 |---|---|
@@ -905,7 +884,6 @@ def test_out_of_scope_refusal():
 # VARIABLES
 {{BASE_URL}} {{MODE}} {{THINKING_BUDGET}} {{TIMEOUT}} {{REQUIRE_GOOGLE}} {{ID_TOKEN}} {{GOLDEN_SET_PATH}} {{POLICY_PATH}} {{REPORT_DIR}}
 ```
-
 ### 8.2 Golden Test Set Entry Specification Prompt
 ```
 # ROLE
@@ -975,7 +953,6 @@ Create a new query entry for golden_test_set.json following the exact schema and
 # OUTPUT
 Single JSON object (one line for JSONL) ready to append to golden_set.jsonl
 ```
-
 ### 8.3 Golden Set Scoring Rubric Prompt
 ```
 # ROLE
@@ -1043,7 +1020,6 @@ Score a single pipeline answer against its golden set entry. Return PASS/FAIL wi
   "latency_ms": 1234
 }
 ```
-
 ### 8.4 Full Golden Set Workflow Prompt
 ```
 # ROLE
@@ -1118,7 +1094,6 @@ Single markdown report with:
 - Regression actions taken
 - Next-run checklist
 ```
-
 ### 8.5 Golden Set Build Guide Prompt
 ```
 # ROLE

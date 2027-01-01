@@ -233,27 +233,23 @@ Get-ChildItem "C:\Users\Ken Wong\Downloads\output\*.json" | ForEach-Object {
 }
 ```
 ### 6.4 PowerShell Profile Script
-Auto-activates `.venv` for selected folders and shows `(.venv) <full path>` in the prompt.
-Installed at: `C:\Users\<user>\Documents\PowerShell\Microsoft.PowerShell_profile.ps1` (PowerShell 7)
-and/or   `C:\Users\<user>\Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1` (Windows PowerShell 5.1)
-
+Auto-activates `.venv` for selected folders and shows `(.venv) <full path>` in the prompt:
+- **PowerShell 7:** `C:\Users\<user>\Documents\PowerShell\Microsoft.PowerShell_profile.ps1`
+- **Windows PowerShell 5.1:** `C:\Users\<user>\Documents\WindowsPowerShell\Microsoft.PowerShell_profile.ps1`
 ```powershell
 # --- Auto-activate .venv for selected folders ---
 $targetFolders = @('poc', 'enterprise-rag-pgvector-rbac', 'quality-gate')
-
 # Remove previous handler if profile is reloaded
 if ($global:__VenvLocationHandler) {
     $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction =
         [Delegate]::Remove($ExecutionContext.SessionState.InvokeCommand.LocationChangedAction,
                             $global:__VenvLocationHandler)
 }
-
 $global:__VenvLocationHandler = [EventHandler[System.Management.Automation.LocationChangedEventArgs]] {
     $leaf    = Split-Path -Leaf $PWD.Path
     $wanted  = $targetFolders -contains $leaf
     $activate = Join-Path $PWD.Path '.venv\Scripts\Activate.ps1'
     $hasVenv = Test-Path -LiteralPath $activate
-
     if ($wanted -and $hasVenv) {
         $venvRoot = (Resolve-Path (Join-Path $PWD.Path '.venv')).Path
         if ($env:VIRTUAL_ENV -ne $venvRoot) {
@@ -271,12 +267,10 @@ $global:__VenvLocationHandler = [EventHandler[System.Management.Automation.Locat
         }
     }
 }
-
 $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction = [Delegate]::Combine(
     $ExecutionContext.SessionState.InvokeCommand.LocationChangedAction,
     $global:__VenvLocationHandler
 )
-
 # --- Prompt helper: "(.venv) <FULL PATH>" (replaces the default prompt!) ---
 # NOTE: defining a `prompt` function REPLACES PowerShell's built-in prompt,
 #       so it must render the full path itself. It is re-applied after every
@@ -286,15 +280,12 @@ function global:Set-VenvPrompt {
     function global:prompt {
         # (.venv) marker whenever a virtualenv is active
         $venvLabel = if ($env:VIRTUAL_ENV) { "`e[36m(.venv)`e[0m " } else { '' }
-
         # Full current path, coloured like the default PowerShell prompt
         $cwd = $ExecutionContext.SessionState.Path.CurrentLocation.ProviderPath
-
         # Result example:   (.venv) D:\src\poc>
         "$venvLabel`e[36m$cwd`e[0m$('>' * ($nestedPromptLevel + 1)) "
     }
 }
-
 # Apply immediately at startup
 Set-VenvPrompt
 ```

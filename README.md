@@ -15,30 +15,23 @@ Lightweight CLI and embedded web dashboard to manage global and project-specific
 ```powershell
 # Local editable install (with dev tools)
 python -m pip install -e ".[dev]"
-
 # Optional extras: real tokenizer / real embeddings
 python -m pip install -e ".[tokens]"
 python -m pip install -e ".[embeddings]"
-
 # Or install on another machine via pipx
 pipx install git+https://github.com/Kenono2000/poc.git
 ```
-
 ## Usage
 ```powershell
 # List discovered skills
 skillguard scan --project d:\src\poc
-
 # Evaluate conflicts and predict problems
 skillguard check --project d:\src\poc
-
 # CI gate: fail on warning or critical findings, custom token budget
 skillguard check --project . --budget 12000 --fail-on warning
-
 # Safe compaction: preview first, then apply (creates .bak backups)
 skillguard compact --project . --scope project
 skillguard compact --project . --scope project --apply
-
 # Launch the embedded web dashboard
 skillguard ui --project d:\src\poc --port 8765
 ```
@@ -52,7 +45,6 @@ Useful global flags:
 python -m pytest -q
 python -m ruff check --select E,W,F,I,B,S src tests
 ```
-
 ## Application Design
 ### System Architecture
 ```mermaid
@@ -89,7 +81,6 @@ flowchart TB
     PE --> SAN
     SIME --> PE
 ```
-
 ### Core Data Model src skillguard models.py
 - **`SkillNode`**: `id`, `name`, `scope` (`global` | `project` | `plugin` | `builtin`), `path`, `priority`, `frontmatter` (`description`, `triggers`, `dependencies`), `metrics` (`token_count`, `imperative_count`, `last_modified`), plus `body`, `imperatives`, `has_negative_guardrail`, `hardcoded_paths`, `references`, and `detected_dependencies`. Backwards-compatible `description` and `token_count` properties are retained.
 - **`ConflictReport`**: `severity` (`critical` | `warning` | `info`), `type` (`name_collision` | `trigger_overlap` | `rule_contradiction` | `missing_dependency`), `involvedSkills`, `explanation`, `suggestedResolution`, plus `similarity`, `effectiveSkill`, and `shadowedSkills`. Serialized JSON uses the README field names while Python keeps `conflict_type`/`skills` aliases.
