@@ -1465,6 +1465,8 @@ flowchart TD
     Mut -->|"Yes, numeric"| Arr["array.array"]
     Mut -->|"No / Hashable"| Tup["tuple"]
 ```
+
+**Table — Python built-in collection types comparison.**
 | Type | Properties | Best For | Common Commands |
 |---|---|---|---|
 | **`list`** `[1, "a"]` | Mutable, ordered, mixed types, `O(n)` `in` | General-purpose ordered sequences | `append(x)`, `insert(i, x)`, `remove(x)`, `pop([i])`, `clear()`, `index(x)`, `count(x)`, `sort()`, `reverse()`, `copy()` |

@@ -103,11 +103,11 @@ Copy-Item .env.example .env
 **Table 2.1 — Live test scenarios for the demo app, Enterprise RAG UI, and unattended runner.**
 | Option | Step | Terminal | Command |
 |---|---|---|---|
-| **A: Local demo app** | 1. Start demo website on `:3000` | Terminal 1 | `cd d:\src\poc\apps\web-ui-tester; uv run python tests\demo_app.py` |
-| **A: Local demo app** | 2. Run login smoke test (`example_login.yaml`) | Terminal 2 | `cd d:\src\poc\apps\web-ui-tester; $env:UITEST_HEADLESS="false"; $env:UITEST_SLOW_MO_MS="400"; $env:UITEST_PAUSE_SECONDS="5"; uv run uitest run tests/specs/example_login.yaml` |
-| **B: Enterprise RAG UI** | 1. Start Streamlit Dev Simulator on `:8501` | Terminal 1 | `cd d:\src\enterprise-rag-pgvector-rbac; $env:REQUIRE_GOOGLE_AUTH="false"; uv run streamlit run streamlit_app.py --server.port 8501 --server.headless true` |
-| **B: Enterprise RAG UI** | 2. Run login + chat E2E test (`enterprise_rag_chat_submit.yaml`) | Terminal 2 | `cd d:\src\poc\apps\web-ui-tester; $env:RAG_UI_URL="http://localhost:8501"; $env:UITEST_HEADLESS="false"; $env:UITEST_SLOW_MO_MS="400"; $env:UITEST_PAUSE_SECONDS="10"; uv run uitest run tests/specs/enterprise_rag_chat_submit.yaml` |
-| **C: Unattended E2E** | Start Streamlit, wait for `/_stcore/health`, run `rag and dev-auth` headless, stop server | Single terminal | `cd d:\src\poc\apps\web-ui-tester; .\tests\run_rag_e2e.ps1` |
+| **A: Local demo app** | 1. Start demo website on `:3000` | Terminal 1 | `cd poc/apps/web-ui-tester; uv run python tests\demo_app.py` |
+| **A: Local demo app** | 2. Run login smoke test (`example_login.yaml`) | Terminal 2 | `cd poc/apps/web-ui-tester; $env:UITEST_HEADLESS="false"; $env:UITEST_SLOW_MO_MS="400"; $env:UITEST_PAUSE_SECONDS="5"; uv run uitest run tests/specs/example_login.yaml` |
+| **B: Enterprise RAG UI** | 1. Start Streamlit Dev Simulator on `:8501` | Terminal 1 | `cd enterprise-rag-pgvector-rbac; $env:REQUIRE_GOOGLE_AUTH="false"; uv run streamlit run streamlit_app.py --server.port 8501 --server.headless true` |
+| **B: Enterprise RAG UI** | 2. Run login + chat E2E test (`enterprise_rag_chat_submit.yaml`) | Terminal 2 | `cd poc/apps/web-ui-tester; $env:RAG_UI_URL="http://localhost:8501"; $env:UITEST_HEADLESS="false"; $env:UITEST_SLOW_MO_MS="400"; $env:UITEST_PAUSE_SECONDS="10"; uv run uitest run tests/specs/enterprise_rag_chat_submit.yaml` |
+| **C: Unattended E2E** | Start Streamlit, wait for `/_stcore/health`, run `rag and dev-auth` headless, stop server | Single terminal | `cd poc/apps/web-ui-tester; .\tests\run_rag_e2e.ps1` |
 ### 2.3 Sample Console Report
 Sample console test result report (rendered automatically by `render_console_report()` after every run):
 ```text
@@ -250,7 +250,7 @@ TEST_PASSWORD=change-me
 ## 7. CLI Commands and Built-in Specs
 ### 7.1 CLI Commands
 **Table 7.1 — Common CLI commands for linting, validating, running, and debugging tests.**
-| Task | Command (run inside `d:\src\poc\apps\web-ui-tester`) |
+| Task | Command (run inside `poc/apps/web-ui-tester`) |
 |---|---|
 | Lint (Ruff) | `uv run --with ruff python -m ruff check --select E,W,F,I,B,S src pages tests` |
 | Offline unit tests | `uv run pytest tests/test_schema_and_dsl.py -q` |

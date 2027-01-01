@@ -1,6 +1,6 @@
 # DevOps Runbook
 Local AI services, container deployment, PostgreSQL upgrades, Windows diagnostics, Python/Git/Flutter tooling, and scraping/ingestion pipelines.
-**Table of Contents:**
+**Contents:**
 - [1. Service Ports and Endpoints](#1-service-ports-and-endpoints)
 - [2. Local AI Models and Containers](#2-local-ai-models-and-containers)
   - [2.1 Ollama Models](#21-ollama-models)
@@ -83,13 +83,14 @@ Optimize-VHD -Path "D:\Docker\wsl\DockerDesktopWSL\disk\docker_data.vhdx" -Mode 
 ## 3. PostgreSQL Upgrade Runbook
 Upgrade path: PostgreSQL 17 → 18. Keep the legacy volume until verified.
 
+**Table 3.1 — PostgreSQL 17 to 18 upgrade steps.**
 | Step | Action | Command |
 |---|---|---|
 | 1 | Start temp PG 17 | `docker run -d --name pg17-temp -e POSTGRES_USER=rag_user -e POSTGRES_PASSWORD=rag_password -p 5433:5432 -v pgvector_data:/var/lib/postgresql/data pgvector/pgvector:pg17` |
-| 2 | Dump | `docker exec -t pg17-temp pg_dumpall -U rag_user > d:\src\backup_pg17.sql` |
-| 3 | Validate header | `Get-Content d:\src\backup_pg17.sql -TotalCount 5` |
+| 2 | Dump | `docker exec -t pg17-temp pg_dumpall -U rag_user > .\backup_pg17.sql` |
+| 3 | Validate header | `Get-Content .\backup_pg17.sql -TotalCount 5` |
 | 4 | Launch PG 18 | `docker run -d --name pgvector -e POSTGRES_USER=rag_user -e POSTGRES_PASSWORD=rag_password -e POSTGRES_DB=enterprise_rag -p 5432:5432 -v pgvector_data_v18:/var/lib/postgresql pgvector/pgvector:pg18` |
-| 5 | Restore | `Get-Content d:\src\backup_pg17.sql \| docker exec -i pgvector psql -U rag_user -d enterprise_rag` |
+| 5 | Restore | `Get-Content .\backup_pg17.sql \| docker exec -i pgvector psql -U rag_user -d enterprise_rag` |
 | 6 | Verify | `docker exec -it pgvector psql -U rag_user -d enterprise_rag -c "SELECT version(); SELECT extversion FROM pg_extension WHERE extname = 'vector';"` |
 | 7 | Cleanup | `docker rm -f pg17-temp` |
 ## 4. Windows File Operations and Lock Diagnostics
