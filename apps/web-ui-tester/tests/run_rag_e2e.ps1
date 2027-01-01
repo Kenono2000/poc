@@ -57,10 +57,17 @@ $env:REQUIRE_GOOGLE_AUTH = "false"
 $servers = @()
 $exitCode = 1
 try {
+    $streamlitExe = Join-Path $RagDir ".venv\Scripts\streamlit.exe"
     foreach ($p in $ports) {
-        $proc = Start-Process -FilePath "uv" `
-            -ArgumentList "run", "streamlit", "run", "streamlit_app.py", "--server.port", "$p", "--server.headless", "true" `
-            -WorkingDirectory $RagDir -PassThru -WindowStyle Hidden
+        if (Test-Path $streamlitExe) {
+            $proc = Start-Process -FilePath $streamlitExe `
+                -ArgumentList "run", "streamlit_app.py", "--server.port", "$p", "--server.headless", "true" `
+                -WorkingDirectory $RagDir -PassThru -WindowStyle Hidden
+        } else {
+            $proc = Start-Process -FilePath "uv" `
+                -ArgumentList "run", "streamlit", "run", "streamlit_app.py", "--server.port", "$p", "--server.headless", "true" `
+                -WorkingDirectory $RagDir -PassThru -WindowStyle Hidden
+        }
         $servers += [pscustomobject]@{ Port = $p; Proc = $proc }
     }
 
@@ -99,11 +106,16 @@ try {
     $env:UITEST_HEADLESS = "true"
     $env:UITEST_SLOW_MO_MS = "0"
     $env:UITEST_PAUSE_SECONDS = "0"
-    $uitestArgs = @("run", "uitest", "run", "tests/specs", "-m", "rag and dev-auth", "--html", "artifacts/report.html")
+    $uitestExe = Join-Path $TesterDir ".venv\Scripts\uitest.exe"
+    $uitestArgs = @("run", "tests/specs", "-m", "rag and dev-auth", "--html", "artifacts/report.html")
     if ($Workers -gt 1) {
         $uitestArgs += @("--workers", "$Workers")
     }
-    uv @uitestArgs
+    if (Test-Path $uitestExe) {
+        & $uitestExe @uitestArgs
+    } else {
+        uv run uitest @uitestArgs
+    }
     $exitCode = $LASTEXITCODE
 } finally {
     # 4. Always stop every Streamlit process tree (uv -> streamlit -> python).
